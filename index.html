@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>My Lists</title>
-<meta name="claude:search" content="A simple, ad-free list app for a phone. Big black-and-gold themed tiles open lists such as To Do, To Get and Appointments; items can be checked off, grouped under headings, and given a date that puts them on a month calendar. A General Notes section below holds free-form notes. Also a notes app, shopping list, to-do list and appointment planner.">
+<meta name="claude:search" content="A simple, ad-free list app for a phone. Big black-and-gold themed tiles open lists such as To Do, To Get and Appointments; items can be checked off, grouped by store, and given a date that puts them on a month calendar. A General Notes section below holds free-form notes. Also a notes app, shopping list, to-do list and appointment planner.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101820">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -122,7 +122,7 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <script>
 {
 /* For every update: raise v by 1 and say what changed. Phones update themselves and show the news once. */
-const APP={v:3,news:['Things you buy often now show up as buttons on your shopping list. Tap one to add it again.']};
+const APP={v:4,news:['Lists are simpler now: the “Add a heading” button is gone. Your lists and stores are all still here.']};
 const KEY='my-lists-v1', $=id=>document.getElementById(id);
 const COLORS=[['Gold','#ffb612'],['Silver','#a5b0b8'],['White','#ffffff'],['Light gold','#ffe08a'],['Bronze','#d9984a'],['Sky blue','#86bdf0'],['Coral','#ff9d8f'],['Green','#93d09a']];
 /* lists saved with the first version's colors move to the matching new ones */
@@ -242,7 +242,7 @@ function draw(){
     m.innerHTML=(only?`<div class="two" style="margin-top:0"><button class="btn" data-a="open" data-id="${esc(l.id)}">Show the whole ${esc(l.name)} list</button></div>`:addRow('','Add an item')+usualRow(l,''))+loose.map(i=>row(i,l)).join('')+
       (!open.length&&!hs.length?'<p class="empty">Nothing on this list yet.</p>':'')+
       hs.map(h=>{const it=open.filter(i=>i.head===h.id);return `<button class="hd" data-a="head" data-id="${esc(h.id)}"><span>${esc(h.name)}</span><em>Edit</em></button>${it.map(i=>row(i,l)).join('')}${addRow(h.id,'Add to '+h.name)}${usualRow(l,h.id)}`}).join('')+
-      `<div class="two">${only?'':'<button class="btn" data-a="newhead">'+(isShop(l)?'Add New Store':'Add a heading')+'</button>'}${open.length?'<button class="btn" data-a="send">Send this list</button>':''}</div>`+
+      `<div class="two">${!only&&isShop(l)?'<button class="btn" data-a="newhead">Add New Store</button>':''}${open.length?'<button class="btn" data-a="send">Send this list</button>':''}</div>`+
       (done.length?`<h2 class="sec">Done</h2>${done.map(i=>row(i,l)).join('')}<div class="two"><button class="btn bad" data-a="cleardone">Clear done items</button></div>`:'');
   }else{
     const [y,mo]=V.month,first=new Date(y,mo,1),all=dated(),map={};all.forEach(x=>(map[x.i.date]??=[]).push(x));
