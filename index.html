@@ -87,6 +87,10 @@ textarea:focus{border-color:var(--gold);outline:0}textarea::placeholder{color:va
 .note img{flex:none;width:58px;height:58px;object-fit:cover;border-radius:10px;background:var(--fill)}
 .pics{display:grid;gap:12px;margin-top:14px}.pics button{display:block;width:100%}.pics img,.zoom img{display:block;width:100%;min-height:80px;border-radius:14px;background:var(--fill)}
 .zoom{overflow:auto;max-height:62dvh;border-radius:14px}.zoom img.big{width:260%;max-width:none}
+a.btn{display:grid;place-items:center;color:var(--ink);text-decoration:none}a.btn.go{color:var(--on)}
+summary{min-height:52px;display:flex;align-items:center;font-weight:700;cursor:pointer}summary::after{content:"+";margin-left:auto;font-size:1.5rem;color:var(--gold)}details[open]>summary::after{content:"\2013"}summary::-webkit-details-marker{display:none}
+details{border-block:1px solid var(--line)}details[open]{padding-bottom:14px}details label+label{margin-top:12px}details[hidden]{display:none}
+dialog textarea{min-height:120px;overflow:auto;font-size:1rem;font-weight:500;background:var(--bg)}
 /* calendar */
 .mon{display:flex;align-items:center;justify-content:space-between}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
@@ -129,7 +133,7 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <script>
 {
 /* For every update: raise v by 1 and say what changed. Phones update themselves and show the news once. */
-const APP={v:8,news:['Fixed: the Settings and Cancel buttons work again.','You can now add photos of handwritten notes. Tap “Add a photo” under General Notes.','Notes now have a Save button.']};
+const APP={v:9,news:['Appointments can hold a phone number, address and questions to ask. Tap to call or get directions.','Items with a date can repeat, such as every month. Check one off and the next date is set for you.','Notes can be pinned to the top of the home screen.']};
 document.documentElement.classList.toggle('app',!!navigator.standalone); // true only when opened from the Home Screen icon
 const KEY='my-lists-v1', $=id=>document.getElementById(id);
 const COLORS=[['Gold','#ffb612'],['Silver','#a5b0b8'],['White','#ffffff'],['Light gold','#ffe08a'],['Bronze','#d9984a'],['Sky blue','#86bdf0'],['Coral','#ff9d8f'],['Green','#93d09a']];
@@ -150,15 +154,17 @@ const fresh=()=>({v:1,size:0,notes:[],lists:[
   {id:uid(),name:'Appointments',color:COLORS[1][1],heads:[],items:[]}]});
 const okDate=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)?s:'';
 const okTime=s=>typeof s==='string'&&/^\d\d:\d\d$/.test(s)?s:'';
+const REP={week:'every week',week2:'every 2 weeks',month:'every month',month3:'every 3 months',year:'every year'};
+const extras=i=>({rep:i.date&&Object.hasOwn(REP,i.rep)?i.rep:'',rd:i.rd>=1&&i.rd<=31?i.rd:0,phone:String(i.phone||''),place:String(i.place||''),ask:String(i.ask||'')});
 const full=n=>n.text.trim()||n.photos?.length;
 function clean(d){ // accept only a well-formed backup or save
   if(!d||!Array.isArray(d.lists))return null;
   return {v:1,size:[0,1,2].includes(d.size)?d.size:0,lists:d.lists.map(l=>({id:String(l.id||uid()),name:String(l.name||'List'),
     color:COLORS.some(c=>c[1]===l.color)?l.color:COLORS[Math.max(0,OLD.indexOf(l.color))][1],
     heads:(l.heads||[]).map(h=>({id:String(h.id||uid()),name:String(h.name||''),places:(Array.isArray(h.places)?h.places:[]).filter(p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lng)).map(p=>({lat:p.lat,lng:p.lng}))})),
-    items:(l.items||[]).map(i=>({id:String(i.id||uid()),t:String(i.t||''),done:!!i.done,head:String(i.head||''),date:okDate(i.date),time:okTime(i.time)})),
+    items:(l.items||[]).map(i=>({id:String(i.id||uid()),t:String(i.t||''),done:!!i.done,head:String(i.head||''),date:okDate(i.date),time:okTime(i.time),...extras(i)})),
     used:(Array.isArray(l.used)?l.used:(l.items||[]).filter(i=>i.t&&!i.date).map(i=>({t:i.t,head:i.head,n:1}))).map(u=>({t:String(u.t||''),head:String(u.head||''),n:+u.n||1}))})),
-    notes:(Array.isArray(d.notes)?d.notes:[]).map(n=>({id:String(n.id||uid()),text:String(n.text||''),photos:(Array.isArray(n.photos)?n.photos:[]).filter(x=>typeof x==='string')})).filter(full)};
+    notes:(Array.isArray(d.notes)?d.notes:[]).map(n=>({id:String(n.id||uid()),text:String(n.text||''),pin:!!n.pin,photos:(Array.isArray(n.photos)?n.photos:[]).filter(x=>typeof x==='string')})).filter(full)};
 }
 let S,saveFailed=false,loaded=false;
 {let raw=null;try{raw=localStorage.getItem(KEY)}catch{}
@@ -198,6 +204,11 @@ function fmtDate(s){const t=new Date(),d=day(s);const n=Math.round((d-day(today(
   if(n===0)return'Today';if(n===1)return'Tomorrow';if(n===-1)return'Yesterday';
   return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',...(d.getFullYear()!==t.getFullYear()&&{year:'numeric'})})}
 const when=i=>i.date?fmtDate(i.date)+(i.time?', '+fmtTime(i.time):''):'';
+/* the n-th repeat after i.date; months keep the original day (the 31st becomes the 30th or 28th, then the 31st again) */
+function repeatAt(i,n){const d=day(i.date),w={week:7,week2:14}[i.rep];if(w){d.setDate(d.getDate()+w*n);return iso(d)}
+  const m=new Date(d.getFullYear(),d.getMonth()+{month:1,month3:3,year:12}[i.rep]*n,1),last=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+  m.setDate(Math.min(i.rd||d.getDate(),last));return iso(m)}
+function nextDate(i,after=today()){let n=1;while(repeatAt(i,n)<=after)n++;return repeatAt(i,n)}
 const byWhen=(a,b)=>(a.i.date+(a.i.time||'')).localeCompare(b.i.date+(b.i.time||''));
 const dated=()=>S.lists.flatMap(l=>l.items.filter(i=>i.date).map(i=>({l,i}))).sort(byWhen);
 
@@ -206,7 +217,7 @@ const BALL='<svg class="ball" viewBox="0 0 100 100" aria-hidden="true"><g transf
 let V={view:'home'},q='';
 function row(i,l,from){return `<div class="row ${i.done?'done':''}" style="--c:${l.color}" data-id="${esc(i.id)}"><div class="under">Delete</div><div class="top">
 <button class="ck" data-a="tick" data-id="${esc(i.id)}" aria-label="${i.done?'Uncheck':'Check off'} ${esc(i.t)}"><i>${I.tick}</i></button>
-<button class="tx" data-a="item" data-id="${esc(i.id)}"><b>${esc(i.t)}</b>${i.date||from?`<small class="${i.date&&!i.done&&i.date<today()?'late':''}">${esc([when(i),from?l.name:''].filter(Boolean).join(' · '))}</small>`:''}</button></div></div>`}
+<button class="tx" data-a="item" data-id="${esc(i.id)}"><b>${esc(i.t)}</b>${i.date||from?`<small class="${i.date&&!i.done&&i.date<today()?'late':''}">${esc([when(i),i.date&&i.rep?REP[i.rep]:'',i.place,from?l.name:''].filter(Boolean).join(' · '))}</small>`:''}</button></div></div>`}
 const noteRow=n=>{const [a,...b]=n.text.trim().split('\n').map(x=>x.trim()).filter(Boolean),k=n.photos?.length||0,sub=[b.join(' '),k?k+(k===1?' photo':' photos'):''].filter(Boolean).join(' · ');
   return `<button class="note" data-a="note" data-id="${esc(n.id)}"><span><b>${esc(a||(k?'Photo note':'New note'))}</b>${sub?`<small>${esc(sub)}</small>`:''}</span>${k?`<img data-p="${esc(n.photos[0])}" alt="">`:''}</button>`};
 const addRow=(h,ph)=>`<form class="add" data-head="${esc(h)}"><input id="add-${esc(h)}" aria-label="${esc(ph)}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="done"><button aria-label="Add">${I.plus}</button></form>`;
@@ -228,7 +239,8 @@ function homeBody(){
     const wide=S.lists.length%2&&n===S.lists.length-1;
     const peek=next?`Next: ${next.t}, ${when(next)}`:open.slice(0,3).map(i=>i.t).join(', ');
     return `<button class="tile ${wide?'wide':''}" style="--c:${l.color}" data-a="open" data-id="${esc(l.id)}"><b>${esc(l.name)}</b><span>${open.length?open.length+(open.length===1?' item':' items'):'Nothing here'}</span>${peek?`<small>${esc(peek)}</small>`:''}</button>`}).join('');
-  return (now.length?`<h2 class="sec" style="margin-top:0">Due now</h2>${now.map(x=>row(x.i,x.l,true)).join('')}<div style="height:20px"></div>`:'')+`<div class="tiles">${tiles}</div><button class="new" data-a="newlist">Add a list</button><h2 class="sec" style="margin-top:30px">General Notes</h2>${S.notes.map(noteRow).join('')}<div class="pair"><button class="new" data-a="newnote">Add a note</button><button class="new" data-a="photo">Add a photo</button></div>`;
+  const pins=S.notes.filter(n=>n.pin);
+  return (pins.length?`<h2 class="sec" style="margin-top:0">Pinned</h2>${pins.map(noteRow).join('')}<div style="height:20px"></div>`:'')+(now.length?`<h2 class="sec" style="margin-top:0">Due now</h2>${now.map(x=>row(x.i,x.l,true)).join('')}<div style="height:20px"></div>`:'')+`<div class="tiles">${tiles}</div><button class="new" data-a="newlist">Add a list</button><h2 class="sec" style="margin-top:30px">General Notes</h2>${S.notes.filter(n=>!n.pin).map(noteRow).join('')}<div class="pair"><button class="new" data-a="newnote">Add a note</button><button class="new" data-a="photo">Add a photo</button></div>`;
 }
 function draw(){paint();showPhotos()}
 function paint(){
@@ -242,7 +254,7 @@ function paint(){
   }else if(V.view==='note'){
     const n=S.notes.find(x=>x.id===V.id);if(!n)return go({view:'home'});
     head('Note',ib('home','back','Back to lists'));
-    m.innerHTML=`<textarea id="note" aria-label="Note" placeholder="Type your note here"></textarea><div class="pics">${(n.photos||[]).map((x,k)=>`<button data-a="pic" data-id="${esc(x)}" aria-label="Open photo ${k+1}"><img data-p="${esc(x)}" alt="Photo ${k+1} of this note"></button>`).join('')}</div><div class="two"><button class="btn go" style="--c:var(--gold)" data-a="savenote">Save</button><button class="btn" data-a="photo">Add a photo</button><button class="btn bad" data-a="delnote">Delete</button></div>`;
+    m.innerHTML=`<textarea id="note" aria-label="Note" placeholder="Type your note here"></textarea><div class="pics">${(n.photos||[]).map((x,k)=>`<button data-a="pic" data-id="${esc(x)}" aria-label="Open photo ${k+1}"><img data-p="${esc(x)}" alt="Photo ${k+1} of this note"></button>`).join('')}</div><div class="two"><button class="btn go" style="--c:var(--gold)" data-a="savenote">Save</button><button class="btn" data-a="photo">Add a photo</button><button class="btn" data-a="pin">${n.pin?'Unpin':'Pin to top'}</button><button class="btn bad" data-a="delnote">Delete</button></div>`;
     const t=$('note'),fit=()=>{t.style.height='auto';t.style.height=t.scrollHeight+4+'px'};t.value=n.text;fit();
     t.oninput=()=>{n.text=t.value;undoState=null;$('toast').hidden=true;save();fit()}; // typing is saved as he goes, so an older Undo must not wipe it
     if(!full(n))t.focus();
@@ -258,13 +270,15 @@ function paint(){
       (done.length?`<h2 class="sec">Done</h2>${done.map(i=>row(i,l)).join('')}<div class="two"><button class="btn bad" data-a="cleardone">Clear done items</button></div>`:'');
   }else{
     const [y,mo]=V.month,first=new Date(y,mo,1),all=dated(),map={};all.forEach(x=>(map[x.i.date]??=[]).push(x));
+    const end=iso(new Date(y,mo+1,0)),start=iso(first);
+    all.filter(x=>x.i.rep&&!x.i.done).forEach(x=>{for(let n=1,k;(k=repeatAt(x.i,n))<=end;n++)if(k>=start)(map[k]??=[]).push({...x,later:true})});
     head('Calendar');
     let cells='SMTWTFS'.split('').map(d=>`<span>${d}</span>`).join('')+'<i></i>'.repeat(first.getDay());
     for(let d=1;d<=new Date(y,mo+1,0).getDate();d++){const k=iso(new Date(y,mo,d)),ev=map[k]||[];
       cells+=`<button class="day ${k===today()?'now':''} ${k===V.day?'sel':''}" data-a="day" data-id="${k}" aria-label="${day(k).toLocaleDateString('en-US',{month:'long',day:'numeric'})}, ${ev.length} item${ev.length===1?'':'s'}">${d}<u>${ev.slice(0,3).map(x=>`<i style="background:${x.l.color}"></i>`).join('')}</u></button>`}
     const ev=map[V.day]||[],next=all.filter(x=>!x.i.done&&x.i.date>today()&&x.i.date!==V.day).slice(0,6);
     m.innerHTML=`<div class="mon">${ib('prev','back','Previous month')}<h2>${first.toLocaleDateString('en-US',{month:'long',year:'numeric'})}</h2>${ib('next','fwd','Next month')}</div><div class="grid">${cells}</div>
-    <h2 class="sec">${esc(fmtDate(V.day))}</h2>${ev.length?ev.map(x=>row(x.i,x.l,true)).join(''):'<p class="empty">Nothing on this day.</p>'}
+    <h2 class="sec">${esc(fmtDate(V.day))}</h2>${ev.length?ev.map(x=>x.later?`<button class="note" data-a="item" data-id="${esc(x.i.id)}"><span><b>${esc(x.i.t)}</b><small>${esc([fmtTime(x.i.time),'Repeats '+REP[x.i.rep],x.l.name].filter(Boolean).join(' · '))}</small></span></button>`:row(x.i,x.l,true)).join(''):'<p class="empty">Nothing on this day.</p>'}
     <div class="two"><button class="btn go" style="--c:var(--gold)" data-a="newon">Add to this day</button></div>
     ${next.length?`<h2 class="sec">Coming up</h2>${next.map(x=>row(x.i,x.l,true)).join('')}`:''}`;
   }
@@ -305,20 +319,27 @@ $('dlg').onclick=e=>{if(e.target===$('dlg'))close()};
 $('form').onsubmit=e=>{e.preventDefault();if(!onSave||onSave()!==false)close()};
 const saveBtns='<button class="btn go">Save</button><button type="button" class="btn" data-a="close">Cancel</button>';
 function headOpts(l,cur){return `<option value="">None</option>`+l.heads.map(h=>`<option value="${esc(h.id)}" ${h.id===cur?'selected':''}>${esc(h.name)}</option>`).join('')}
+const dial=p=>{const n=String(p||'').split(/\s*(?:x|ext)/i)[0].replace(/[^\d+*#]/g,'');return n.length>2?n:''};
 function itemSheet(i,l,isNew){
   $('dlg').style.setProperty('--c',l.color);
   sheet(`<h2>${isNew?'New item':'Edit item'}</h2><label>What<input id="fT" value="${esc(i.t)}" autocomplete="off"></label>
   <div class="pair"><label>Date<input id="fD" type="date" value="${i.date}"></label><label>Time<input id="fH" type="time" value="${i.time}"></label></div>
   <button type="button" class="btn" data-a="nodate" id="fN">Remove date</button>
+  <label id="fRw">Repeat<select id="fR"><option value="">Does not repeat</option>${Object.entries(REP).map(([k,v])=>`<option value="${k}" ${k===i.rep?'selected':''}>${v[0].toUpperCase()+v.slice(1)}</option>`).join('')}</select></label>
+  ${i.phone||i.place?`<div class="acts">${dial(i.phone)?`<a class="btn go" href="tel:${esc(dial(i.phone))}">Call ${esc(i.phone)}</a>`:''}${i.place?`<a class="btn go" href="https://maps.apple.com/?daddr=${encodeURIComponent(i.place)}">Directions</a>`:''}</div>`:''}
+  <details id="fX" ${i.phone||i.place||i.ask?'open':''}><summary>Phone, address, questions</summary>
+  <label>Phone<input id="fP" type="tel" value="${esc(i.phone)}" autocomplete="off"></label><label>Address<input id="fA" value="${esc(i.place)}" autocomplete="off"></label><label>Questions to ask<textarea id="fQ">${esc(i.ask)}</textarea></label></details>
   <label>List<select id="fL">${S.lists.map(x=>`<option value="${esc(x.id)}" ${x===l?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
-  <label id="fHw">Heading<select id="fG">${headOpts(l,i.head)}</select></label>
+  <label id="fHw"><span id="fHn"></span><select id="fG">${headOpts(l,i.head)}</select></label>
   <div class="acts">${saveBtns}${isNew?'':`${i.date?`<button type="button" class="btn" data-a="ics" data-id="${esc(i.id)}">Add to iPhone Calendar</button>`:''}<button type="button" class="btn bad" data-a="del" data-id="${esc(i.id)}">Delete</button>`}</div>`,()=>{
     const t=$('fT').value.trim();if(!t){$('fT').focus();return false}
-    mark();const to=L($('fL').value),n={...i,t,date:$('fD').value,time:$('fD').value?$('fH').value:'',head:$('fG').value};
+    mark();const to=L($('fL').value),n={...i,t,date:$('fD').value,time:$('fD').value?$('fH').value:'',head:$('fG').value,rep:$('fD').value?$('fR').value:'',phone:$('fP').value.trim(),place:$('fA').value.trim(),ask:$('fQ').value.trim()};
+    n.rd=n.rep?(n.date===i.date&&i.rd)||day(n.date).getDate():0;
     if(isNew)to.items.push(n);else if(to===l)l.items[l.items.findIndex(x=>x.id===i.id)]=n;else{l.items=l.items.filter(x=>x.id!==i.id);to.items.push(n)}
     if(isNew&&V.view==='cal'&&n.date){V.day=n.date;const d=day(n.date);V.month=[d.getFullYear(),d.getMonth()]}
     save();draw()});
-  const vis=()=>{$('fN').hidden=!$('fD').value;$('fHw').hidden=!L($('fL').value).heads.length};vis();
+  const vis=()=>{$('fN').hidden=!$('fD').value;$('fHw').hidden=!L($('fL').value).heads.length;$('fHn').textContent=isShop(L($('fL').value))?'Store':'Heading';
+    $('fRw').hidden=!$('fD').value;$('fX').hidden=!$('fD').value&&!$('fP').value&&!$('fA').value&&!$('fQ').value};vis();
   $('fD').oninput=vis;$('fL').onchange=()=>{$('fG').innerHTML=headOpts(L($('fL').value),'');vis()};
   if(isNew)$('fT').focus();
 }
@@ -367,6 +388,7 @@ async function backup(){
   const text=JSON.stringify({...S,photos}),f=new File([text],name,{type:'application/json'});
   if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}
   download(name,'application/json',text)}
+const rule=i=>!i.rep?[]:['RRULE:'+{week:'FREQ=WEEKLY',week2:'FREQ=WEEKLY;INTERVAL=2',month:'FREQ=MONTHLY',month3:'FREQ=MONTHLY;INTERVAL=3',year:'FREQ=YEARLY'}[i.rep]+(i.rep.startsWith('month')&&i.rd>28?';BYMONTHDAY='+[28,29,30,31].filter(d=>d<=i.rd).join()+';BYSETPOS=-1':'')];
 function icsText(i){
   const e=s=>s.replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n'),d=i.date.replace(/-/g,'');
   let a,b;
@@ -374,7 +396,7 @@ function icsText(i){
     a='DTSTART:'+d+'T'+i.time.replace(':','')+'00';b='DTEND:'+iso(s).replace(/-/g,'')+'T'+p2(s.getHours())+p2(s.getMinutes())+'00'}
   else{const n=day(i.date);n.setDate(n.getDate()+1);a='DTSTART;VALUE=DATE:'+d;b='DTEND;VALUE=DATE:'+iso(n).replace(/-/g,'')}
   const al=t=>['BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+e(i.t),'TRIGGER:'+t,'END:VALARM'];
-  return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//My Lists//EN','BEGIN:VEVENT','UID:'+i.id+'@my-lists','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),a,b,'SUMMARY:'+e(i.t),...(i.time?[...al('-P1D'),...al('-PT1H')]:al('PT9H')),'END:VEVENT','END:VCALENDAR',''].join('\r\n')}
+  return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//My Lists//EN','BEGIN:VEVENT','UID:'+i.id+'@my-lists','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),a,b,'SUMMARY:'+e(i.t),...rule(i),...(i.place?['LOCATION:'+e(i.place)]:[]),...(i.phone||i.ask?['DESCRIPTION:'+e([i.phone,i.ask].filter(Boolean).join('\n'))]:[]),...(i.time?[...al('-P1D'),...al('-PT1H')]:al('PT9H')),'END:VEVENT','END:VCALENDAR',''].join('\r\n')}
 async function shareText(text){
   if(navigator.share&&!framed)try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(text);toast('Copied. Paste it into a message.')}catch{toast(PREVIEW)}}
@@ -399,6 +421,7 @@ const A={
   pic:id=>{$('dlg').style.setProperty('--c','var(--gold)');sheet(`<h2>Photo</h2><div class="zoom"><img data-p="${esc(id)}" alt="Photo of a note"></div><p style="font-size:.86rem;color:var(--soft)">Tap the photo to make it bigger or smaller.</p><div class="acts"><button class="btn go">Done</button><button type="button" class="btn bad" data-a="delpic" data-id="${esc(id)}">Remove photo</button></div>`,()=>{});
     showPhotos();const im=$('form').querySelector('img');im.onclick=()=>im.classList.toggle('big')},
   delpic:id=>{mark();const n=S.notes.find(x=>x.id===V.id);n.photos=n.photos.filter(x=>x!==id);save();close();draw();toast('Photo removed',true)},
+  pin:()=>{const n=S.notes.find(x=>x.id===V.id);if(!full(n))return toast('Type something first.');n.pin=!n.pin;undoState=null;save();draw();toast(n.pin?'Pinned to the top of the home screen':'Unpinned')},
   delnote:()=>{mark();S.notes=S.notes.filter(n=>n.id!==V.id);save();go({view:'home'});toast('Note deleted',true)},
   savenote:()=>{const m=S.notes.find(x=>x.id===V.id),has=m&&full(m);save();go({view:'home'});if(has)toast(saveFailed?'This phone is not saving changes right now.':'Note saved')},
   settings,close,
@@ -409,13 +432,15 @@ const A={
   delhead:id=>{mark();const l=L(V.id);l.heads=l.heads.filter(h=>h.id!==id);l.items.forEach(i=>{if(i.head===id)i.head=''});(l.used||[]).forEach(u=>{if(u.head===id)u.head=''});save();close();draw();toast('Heading deleted',true)},
   dellist:()=>{const l=L(V.id);mark();S.lists=S.lists.filter(x=>x!==l);save();close();go({view:'home'});toast('Deleted '+l.name,true)},
   up:()=>move(-1),down:()=>move(1),
-  tick:id=>{const f=find(id);mark();f.i.done=!f.i.done;save();draw();if(f.i.done)toast('Done: '+f.i.t,true)},
+  tick:id=>{const f=find(id);mark();
+    if(f.i.rep&&f.i.date&&!f.i.done){f.i.date=nextDate(f.i);save();draw();return toast('Done. Next: '+fmtDate(f.i.date),true)}
+    f.i.done=!f.i.done;save();draw();if(f.i.done)toast('Done: '+f.i.t,true)},
   again:n=>{const l=L(V.id),u=l.used[+n];if(!u)return;mark();const old=l.items.find(i=>i.done&&!i.date&&i.head===u.head&&same(i.t,u.t));
     if(old){old.done=false;l.items=[...l.items.filter(i=>i!==old),old]}else l.items.push({id:uid(),t:u.t,done:false,head:u.head,date:'',time:''});
     u.n++;save();draw();toast('Added '+u.t,true)},
   item:id=>{const f=find(id);itemSheet(f.i,f.l)},
   del:id=>{close();remove(id)},
-  nodate:()=>{$('fD').value='';$('fH').value='';$('fN').hidden=true},
+  nodate:()=>{$('fD').value='';$('fH').value='';$('fD').oninput()},
   cleardone:()=>{mark();const l=L(V.id);l.items=l.items.filter(i=>!i.done);save();draw();toast('Done items cleared',true)},
   send:()=>send(L(V.id)),
   day:id=>{V.day=id;draw()},
@@ -482,7 +507,7 @@ let lastDay=today();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(lastDay!==today()){lastDay=today();if(!busy())draw()}checkUpdate();checkStore()});
 draw();tidyPics();showNews();checkUpdate();checkStore();
 if(!framed){navigator.storage?.persist?.().catch(()=>{});if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
-self.__t={parseWhen,icsText};
+self.__t={parseWhen,icsText,repeatAt,nextDate};
 }
 </script>
 </body>
