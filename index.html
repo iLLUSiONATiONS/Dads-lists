@@ -91,6 +91,21 @@ a.btn{display:grid;place-items:center;color:var(--ink);text-decoration:none}a.bt
 summary{min-height:52px;display:flex;align-items:center;font-weight:700;cursor:pointer}summary::after{content:"+";margin-left:auto;font-size:1.5rem;color:var(--gold)}details[open]>summary::after{content:"\2013"}summary::-webkit-details-marker{display:none}
 details{border-block:1px solid var(--line)}details[open]{padding-bottom:14px}details label+label{margin-top:12px}details[hidden]{display:none}
 dialog textarea{min-height:120px;overflow:auto;font-size:1rem;font-weight:500;background:var(--bg)}
+.sks{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:8px}
+.sks button{text-align:center;font-size:.86rem;font-weight:600;color:var(--soft)}.sks img{display:block;width:100%;height:150px;object-fit:contain;background:#fff;border-radius:14px;margin-bottom:4px}
+/* sketch page: fixed px so big text settings never crowd the paper */
+#sk{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;font-size:15px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#sk[hidden],#sk [hidden]{display:none!important}.app #sk{padding-top:calc(env(safe-area-inset-top) + 18px)}
+#sk .bar{flex:none;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;padding:8px}
+#sk .bar button{min-width:44px;height:46px;border-radius:12px;padding:0 10px;font-weight:700;display:grid;place-items:center;text-align:center;touch-action:manipulation}
+#sk .bar button:disabled{opacity:.35}#sk .top button{background:var(--fill)}#sk .top .go{background:var(--gold);color:var(--on);padding:0 22px;margin-right:auto}#sk .top .bad{color:var(--red)}
+#sk .bar svg{width:24px;height:24px}
+#sk #skT button{height:54px;flex:1;max-width:100px;font-size:13px;font-weight:600;padding:4px 2px}#sk [aria-pressed=true]{background:var(--gold);color:var(--on)}
+#sk #skC{flex-wrap:nowrap;gap:clamp(3px,1.4vw,8px);padding-inline:4px}#sk #skC button[data-w]{min-width:34px;width:44px;padding:0;flex:0 1 44px}
+#skC button[data-c]{min-width:0!important;width:min(40px,9.6vw);height:min(40px,9.6vw)!important;flex:none;border-radius:50%!important;padding:0!important;background:var(--k)!important;border:3px solid #6d7985}#skC button[data-c][aria-pressed=true]{border-color:var(--on);box-shadow:0 0 0 3px var(--gold)}
+#skC button[data-w] i{display:block;border-radius:50%;background:currentColor}#skC b{width:1px;height:32px;background:var(--line);margin:0 4px}
+@media (max-height:500px){#sk{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1fr)}#sk .top,#skP{grid-column:1/-1}#sk .top button{height:38px}#sk .bar{padding-block:4px}#sk #skT button{height:44px;font-size:0}}
+#skP{flex:1;position:relative;overflow:hidden;background:#3a4753;min-height:0}#skP canvas{position:absolute;touch-action:none}#skL{cursor:crosshair}
 /* calendar */
 .mon{display:flex;align-items:center;justify-content:space-between}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
@@ -126,6 +141,10 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <button data-a="home" id="nHome"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="18" height="8" rx="2"/></svg>Lists</button>
 <button data-a="cal" id="nCal"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</button>
 </div></nav>
+<div id="sk" role="dialog" aria-label="Sketch" hidden>
+<div class="bar top"><button class="go" id="skSave">Save</button><button id="skU" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-4"/></svg></button><button id="skR" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M16 5l4 4-4 4M20 9H10a5 5 0 000 10h4"/></svg></button><button id="skX">Clear</button><button id="skD" class="bad">Delete</button></div>
+<div id="skP"><canvas id="skB"></canvas><canvas id="skL" aria-label="Drawing paper"></canvas></div>
+<div class="bar" id="skT"></div><div class="bar" id="skC"></div></div>
 <dialog id="dlg"><form method="dialog" id="form"></form></dialog>
 <div class="toast" id="toast" role="status" hidden><span id="tmsg"></span><button id="undo">Undo</button></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
@@ -133,7 +152,7 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <script>
 {
 /* For every update: raise v by 1 and say what changed. Phones update themselves and show the news once. */
-const APP={v:9,news:['Appointments can hold a phone number, address and questions to ask. Tap to call or get directions.','Items with a date can repeat, such as every month. Check one off and the next date is set for you.','Notes can be pinned to the top of the home screen.']};
+const APP={v:10,news:['You can now draw. Tap “New sketch” at the bottom of the home screen.']};
 document.documentElement.classList.toggle('app',!!navigator.standalone); // true only when opened from the Home Screen icon
 const KEY='my-lists-v1', $=id=>document.getElementById(id);
 const COLORS=[['Gold','#ffb612'],['Silver','#a5b0b8'],['White','#ffffff'],['Light gold','#ffe08a'],['Bronze','#d9984a'],['Sky blue','#86bdf0'],['Coral','#ff9d8f'],['Green','#93d09a']];
@@ -148,7 +167,7 @@ const today=()=>iso(new Date());
 const I={plus:'<svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>',back:'<svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg>',fwd:'<svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg>',tick:'<svg viewBox="0 0 24 24"><path d="M5 13l5 5 9-11"/></svg>',gear:'<svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>',pen:'<svg viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>'};
 
 /* ---------- data ---------- */
-const fresh=()=>({v:1,size:0,notes:[],lists:[
+const fresh=()=>({v:1,size:0,notes:[],sketches:[],lists:[
   {id:uid(),name:'To Do',color:COLORS[0][1],heads:[],items:[]},
   {id:uid(),name:'To Get',color:COLORS[2][1],heads:['Meijer','Walmart','Menards'].map(name=>({id:uid(),name,places:[]})),items:[]},
   {id:uid(),name:'Appointments',color:COLORS[1][1],heads:[],items:[]}]});
@@ -164,7 +183,8 @@ function clean(d){ // accept only a well-formed backup or save
     heads:(l.heads||[]).map(h=>({id:String(h.id||uid()),name:String(h.name||''),places:(Array.isArray(h.places)?h.places:[]).filter(p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lng)).map(p=>({lat:p.lat,lng:p.lng}))})),
     items:(l.items||[]).map(i=>({id:String(i.id||uid()),t:String(i.t||''),done:!!i.done,head:String(i.head||''),date:okDate(i.date),time:okTime(i.time),...extras(i)})),
     used:(Array.isArray(l.used)?l.used:(l.items||[]).filter(i=>i.t&&!i.date).map(i=>({t:i.t,head:i.head,n:1}))).map(u=>({t:String(u.t||''),head:String(u.head||''),n:+u.n||1}))})),
-    notes:(Array.isArray(d.notes)?d.notes:[]).map(n=>({id:String(n.id||uid()),text:String(n.text||''),pin:!!n.pin,photos:(Array.isArray(n.photos)?n.photos:[]).filter(x=>typeof x==='string')})).filter(full)};
+    notes:(Array.isArray(d.notes)?d.notes:[]).map(n=>({id:String(n.id||uid()),text:String(n.text||''),pin:!!n.pin,photos:(Array.isArray(n.photos)?n.photos:[]).filter(x=>typeof x==='string')})).filter(full),
+    sketches:(Array.isArray(d.sketches)?d.sketches:[]).filter(k=>typeof k?.id==='string').map(k=>({id:k.id,at:okDate(k.at)}))};
 }
 let S,saveFailed=false,loaded=false;
 {let raw=null;try{raw=localStorage.getItem(KEY)}catch{}
@@ -240,7 +260,8 @@ function homeBody(){
     const peek=next?`Next: ${next.t}, ${when(next)}`:open.slice(0,3).map(i=>i.t).join(', ');
     return `<button class="tile ${wide?'wide':''}" style="--c:${l.color}" data-a="open" data-id="${esc(l.id)}"><b>${esc(l.name)}</b><span>${open.length?open.length+(open.length===1?' item':' items'):'Nothing here'}</span>${peek?`<small>${esc(peek)}</small>`:''}</button>`}).join('');
   const pins=S.notes.filter(n=>n.pin);
-  return (pins.length?`<h2 class="sec" style="margin-top:0">Pinned</h2>${pins.map(noteRow).join('')}<div style="height:20px"></div>`:'')+(now.length?`<h2 class="sec" style="margin-top:0">Due now</h2>${now.map(x=>row(x.i,x.l,true)).join('')}<div style="height:20px"></div>`:'')+`<div class="tiles">${tiles}</div><button class="new" data-a="newlist">Add a list</button><h2 class="sec" style="margin-top:30px">General Notes</h2>${S.notes.filter(n=>!n.pin).map(noteRow).join('')}<div class="pair"><button class="new" data-a="newnote">Add a note</button><button class="new" data-a="photo">Add a photo</button></div>`;
+  return (pins.length?`<h2 class="sec" style="margin-top:0">Pinned</h2>${pins.map(noteRow).join('')}<div style="height:20px"></div>`:'')+(now.length?`<h2 class="sec" style="margin-top:0">Due now</h2>${now.map(x=>row(x.i,x.l,true)).join('')}<div style="height:20px"></div>`:'')+`<div class="tiles">${tiles}</div><button class="new" data-a="newlist">Add a list</button><h2 class="sec" style="margin-top:30px">General Notes</h2>${S.notes.filter(n=>!n.pin).map(noteRow).join('')}<div class="pair"><button class="new" data-a="newnote">Add a note</button><button class="new" data-a="photo">Add a photo</button></div>
+  <h2 class="sec" style="margin-top:30px">Sketches</h2>${S.sketches.length?`<div class="sks">${S.sketches.map(k=>`<button data-a="sketch" data-id="${esc(k.id)}"><img data-k="${esc(k.id)}" alt="Sketch">${esc(k.at?fmtDate(k.at):'Sketch')}</button>`).join('')}</div>`:''}<button class="new" data-a="newsketch">New sketch</button>`;
 }
 function draw(){paint();showPhotos()}
 function paint(){
@@ -292,8 +313,10 @@ const tx=async(mode,f)=>{const d=await db();return new Promise((ok,no)=>{const t
 const getPic=async id=>pics[id]??=await tx('readonly',o=>o.get(id));
 const putPic=async(id,data)=>{await tx('readwrite',o=>o.put(data,id));pics[id]=data};
 const goodPic=x=>typeof x==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x);
-const allPics=()=>S.notes.flatMap(n=>n.photos||[]);
-function showPhotos(){document.querySelectorAll('img[data-p]:not([src])').forEach(async e=>{try{const d=await getPic(e.dataset.p);if(d)e.src=d;else e.alt='Photo not found on this phone'}catch{e.alt='Photo could not be opened'}})}
+const allPics=()=>[...S.notes.flatMap(n=>n.photos||[]),...S.sketches.map(k=>k.id)];
+function showPhotos(){
+  document.querySelectorAll('img[data-k]:not([src])').forEach(async e=>{const id=e.dataset.k;try{const k=readSketch(await getPic(id));if(k)e.src=thumbs[id]??=thumb(k);else e.alt='Sketch not found on this phone'}catch{e.alt='Sketch could not be opened'}});
+  document.querySelectorAll('img[data-p]:not([src])').forEach(async e=>{try{const d=await getPic(e.dataset.p);if(d)e.src=d;else e.alt='Photo not found on this phone'}catch{e.alt='Photo could not be opened'}})}
 async function shrink(file){ // 1800px is plenty to read handwriting and keeps each photo small
   const u=URL.createObjectURL(file);try{const im=new Image();im.src=u;await im.decode();
     const k=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
@@ -309,6 +332,69 @@ $('cam').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f){p
   picking=0};
 async function tidyPics(){ // drop photos whose notes were deleted in an earlier visit
   if(!loaded)return;try{const keep=new Set(allPics());for(const k of await tx('readonly',o=>o.getAllKeys()))if(!keep.has(k)&&!pics[k])await tx('readwrite',o=>o.delete(k))}catch{}}
+
+/* ---------- sketches: saved as strokes, so they stay sharp and Undo keeps working ---------- */
+const INK=[['Black','#16181d'],['Red','#d22f27'],['Blue','#1d5fbf'],['Green','#1f8a4c'],['Orange','#f08a00']],WID=[2.5,5,10];
+const TOOL={p:['Pen','<path d="M4 20l1-5L16 4l4 4L9 19z"/>'],m:['Marker','<path d="M9 14l-3 3v3h5l2-2M9 14l7-10 5 4-8 10z"/>'],l:['Line','<path d="M5 19L19 5"/>'],b:['Box','<rect x="4" y="6" width="16" height="12"/>'],e:['Eraser','<path d="M4 15l9-10 7 6-8 9H8zM9 9l7 6"/>']};
+const thumbs={};
+function readSketch(x){ // returns a checked copy, or null
+  try{const d=JSON.parse(x),num=v=>Number.isFinite(v);if(!(d.w>=50&&d.w<=9999&&d.h>=50&&d.h<=9999)||!Array.isArray(d.s))return null;
+    return {w:d.w,h:d.h,s:d.s.filter(k=>Object.hasOwn(TOOL,k?.t)&&INK[k.c]&&WID[k.w]&&Array.isArray(k.p)&&k.p.length>1&&k.p.length%2===0&&k.p.every(num)).map(k=>({t:k.t,c:k.c,w:k.w,p:k.p}))}}catch{return null}}
+function stroke(x,k){
+  if(k.t==='x'){x.fillStyle='#fff';x.fillRect(0,0,99999,99999);return}
+  const p=k.p,n=p.length;x.save();x.lineCap=x.lineJoin='round';x.globalAlpha=k.t==='m'?.35:1;x.strokeStyle=k.t==='e'?'#fff':INK[k.c][1];x.lineWidth=WID[k.w]*(k.t==='m'?4:k.t==='e'?5:1);
+  x.beginPath();
+  if(k.t==='b')x.rect(Math.min(p[0],p[n-2]),Math.min(p[1],p[n-1]),Math.abs(p[n-2]-p[0]),Math.abs(p[n-1]-p[1]));
+  else{x.moveTo(p[0],p[1]);if(k.t==='l'||n<6)x.lineTo(p[n-2]+(n===2?.01:0),p[n-1]);
+    else{for(let i=2;i<n-2;i+=2)x.quadraticCurveTo(p[i],p[i+1],(p[i]+p[i+2])/2,(p[i+1]+p[i+3])/2);x.lineTo(p[n-2],p[n-1])}}
+  x.stroke();x.restore()}
+function thumb(k){const c=document.createElement('canvas'),z=360/Math.max(k.w,k.h);c.width=k.w*z;c.height=k.h*z;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.scale(z,z);k.s.forEach(q=>stroke(x,q));return c.toDataURL()}
+let K=null,live=null,ptr=null,pen=false,raf=0,z=1,tool='p',ink=0,wid=1;
+const kept=()=>K.s.slice(K.s.findLastIndex(k=>k.t==='x')+1);
+const cx=(id)=>{const c=$(id),x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);const d=c.width/K.w;x.scale(d,d);return x};
+function paper(){const x=cx('skB');x.fillStyle='#fff';x.fillRect(0,0,K.w,K.h);K.s.forEach(k=>stroke(x,k));$('skU').disabled=!K.s.length;$('skR').disabled=!K.redo.length;$('skX').disabled=!kept().length;$('skD').hidden=K.isNew&&!kept().length}
+function fit(){if(!K)return;const b=$('skP').getBoundingClientRect();if(b.width<50||b.height<50)return;
+  if(!K.s.length&&!K.redo.length&&K.isNew){K.w=Math.round(b.width);K.h=Math.round(b.height)}
+  z=Math.min(b.width/K.w,b.height/K.h);const d=Math.min(devicePixelRatio||1,2);
+  for(const id of['skB','skL']){const c=$(id);c.width=Math.round(K.w*z*d);c.height=Math.round(K.h*z*d);Object.assign(c.style,{width:K.w*z+'px',height:K.h*z+'px',left:(b.width-K.w*z)/2+'px',top:(b.height-K.h*z)/2+'px'})}
+  paper()}
+function tools(){
+  $('skT').innerHTML=Object.entries(TOOL).map(([k,[n,d]])=>`<button data-t="${k}" aria-pressed="${k===tool}"><svg viewBox="0 0 24 24">${d}</svg>${n}</button>`).join('');
+  $('skC').innerHTML=INK.map(([n,c],k)=>`<button data-c="${k}" style="--k:${c}" aria-label="${n}" aria-pressed="${k===ink}"></button>`).join('')+'<b></b>'+['Thin','Medium','Thick'].map((n,k)=>`<button data-w="${k}" aria-label="${n}" aria-pressed="${k===wid}"><i style="width:${[6,12,20][k]}px;height:${[6,12,20][k]}px"></i></button>`).join('')}
+$('skT').onclick=e=>{const b=e.target.closest('[data-t]');if(b){tool=b.dataset.t;tools()}};
+$('skC').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c){ink=+b.dataset.c;if(tool==='e')tool='p'}else wid=+b.dataset.w;tools()};
+async function openSketch(id){
+  let d=null;if(id){try{d=readSketch(await getPic(id))}catch{}if(!d)return toast('That sketch could not be opened.')}
+  undoState=null;$('toast').hidden=true;
+  K={id:id||uid(),isNew:!id,w:300,h:400,s:[],...d,redo:[]};live=ptr=null;pen=false;tool='p';
+  $('sk').hidden=false;document.body.style.overflow='hidden';for(const e of[$('head'),$('main'),document.querySelector('nav')])e.inert=true;
+  tools();fit();$('skSave').focus({preventScroll:true})}
+/* saved after every stroke, so a phone call or a dead battery loses nothing */
+async function keep(){const k=K,s=kept();if(!s.length)return true;
+  const at=S.sketches.find(x=>x.id===k.id);
+  try{await putPic(k.id,JSON.stringify({w:k.w,h:k.h,s}));delete thumbs[k.id];if(!at&&!S.sketches.some(x=>x.id===k.id)){S.sketches.unshift({id:k.id,at:today()});save()}return true}
+  catch{toast('This phone could not save the sketch.');return false}}
+function shut(){$('sk').hidden=true;document.body.style.overflow='';for(const e of[$('head'),$('main'),document.querySelector('nav')])e.inert=false;K=null;draw()}
+$('skSave').onclick=async()=>{const k=K;if(!k)return;if(!kept().length){S.sketches=S.sketches.filter(x=>x.id!==k.id);save();return shut()}
+  if(await keep()&&K===k){shut();toast('Sketch saved')}};
+$('skD').onclick=()=>{const id=K.id;mark();S.sketches=S.sketches.filter(x=>x.id!==id);save();shut();toast('Sketch deleted',true)};
+$('skU').onclick=()=>{if(K.s.length){K.redo.push(K.s.pop());paper();keep()}};
+$('skR').onclick=()=>{if(K.redo.length){K.s.push(K.redo.pop());paper();keep()}};
+$('skX').onclick=()=>{K.s.push({t:'x'});K.redo=[];paper()};
+const at=e=>{const b=$('skL').getBoundingClientRect();return[Math.round((e.clientX-b.left)/z*10)/10,Math.round((e.clientY-b.top)/z*10)/10]};
+function liveDraw(){raf=0;const x=K&&cx('skL');if(x&&live)stroke(x,live)}
+$('skL').onpointerdown=e=>{if(!K||e.button>0)return;e.preventDefault();
+  if(e.pointerType==='pen'&&!pen){pen=true;live=ptr=null}         // Apple Pencil: from now on ignore the resting hand
+  if(ptr!==null||(pen&&e.pointerType==='touch'))return;
+  ptr=e.pointerId;try{$('skL').setPointerCapture(ptr)}catch{}live={t:tool,c:ink,w:wid,p:at(e)};liveDraw()};
+$('skL').onpointermove=e=>{if(e.pointerId!==ptr||!live)return;const p=live.p;
+  if(live.t==='l'||live.t==='b')p.splice(2,2,...at(e));
+  else for(const q of(e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e])){const [a,b]=at(q);if(Math.hypot(a-p[p.length-2],b-p[p.length-1])>1.2)p.push(a,b)}
+  raf||=requestAnimationFrame(liveDraw)};
+const lift=e=>{if(e.pointerId!==ptr)return;const k=live;ptr=live=null;if(k&&K&&!((k.t==='b'||k.t==='l')&&k.p.length<4)){K.s.push(k);K.redo=[];paper();keep()}liveDraw()};
+$('skL').onpointerup=lift;$('skL').onpointercancel=lift;
+$('sk').addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+new ResizeObserver(()=>{if(!live)fit()}).observe($('skP'));
 
 /* ---------- sheets ---------- */
 let onSave=null;
@@ -372,7 +458,7 @@ function settings(){
   $('dlg').style.setProperty('--c','var(--gold)');
   sheet(`<h2>Settings</h2><label>Text size<select id="fS">${['Large','Larger','Largest'].map((n,k)=>`<option value="${k}" ${k===S.size?'selected':''}>${n}</option>`).join('')}</select></label>
   <div class="acts"><button type="button" class="btn" data-a="backup">Save a backup</button><button type="button" class="btn" data-a="restore">Restore a backup</button><button class="btn go">Done</button></div>
-  <p style="font-size:.86rem;color:var(--soft)">Lists, notes and photos are kept only on this phone. Save a backup now and then, especially before changing phones.<br>Version ${APP.v}</p>`,()=>{});
+  <p style="font-size:.86rem;color:var(--soft)">Lists, notes, photos and sketches are kept only on this phone. Save a backup now and then, especially before changing phones.<br>Version ${APP.v}</p>`,()=>{});
   $('fS').onchange=e=>{S.size=+e.target.value;save();draw()};
 }
 
@@ -384,7 +470,7 @@ function download(name,type,text){
 async function backup(){
   if(framed)return toast(PREVIEW);
   const name='my-lists-'+today()+'.json',photos={};let lost=0;for(const x of allPics()){try{const d=await getPic(x);if(d)photos[x]=d;else lost++}catch{lost++}}
-  if(lost)toast(lost+(lost===1?' photo':' photos')+' could not be put in this backup.');
+  if(lost)toast(lost+(lost===1?' picture':' pictures')+' could not be put in this backup.');
   const text=JSON.stringify({...S,photos}),f=new File([text],name,{type:'application/json'});
   if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}
   download(name,'application/json',text)}
@@ -406,7 +492,7 @@ function send(l){
   shareText(text)}
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let d,raw;try{raw=JSON.parse(await f.text());d=clean(raw)}catch{}
   if(!d)return toast('That file is not a My Lists backup.');
-  try{for(const [k,x] of Object.entries(raw.photos||{}))if(goodPic(x))await putPic(k,x)}catch{return toast('There is not enough room on this phone for the photos in that backup.')}
+  try{for(const [k,x] of Object.entries(raw.photos||{}))if(goodPic(x)||readSketch(x)){await putPic(k,x);delete thumbs[k]}}catch{return toast('There is not enough room on this phone for the photos in that backup.')}
   mark();S=d;save();close();go({view:'home'});toast('Backup restored.',true)};
 
 /* ---------- actions ---------- */
@@ -417,6 +503,7 @@ const A={
   open:id=>go({view:'list',id}),
   note:id=>go({view:'note',id}),
   newnote:()=>{const n={id:uid(),text:''};S.notes.push(n);go({view:'note',id:n.id})},
+  newsketch:()=>openSketch(),sketch:id=>openSketch(id),
   photo:()=>{pickFor=V.view==='note'?V.id:null;picking=Date.now();$('cam').click()},
   pic:id=>{$('dlg').style.setProperty('--c','var(--gold)');sheet(`<h2>Photo</h2><div class="zoom"><img data-p="${esc(id)}" alt="Photo of a note"></div><p style="font-size:.86rem;color:var(--soft)">Tap the photo to make it bigger or smaller.</p><div class="acts"><button class="btn go">Done</button><button type="button" class="btn bad" data-a="delpic" data-id="${esc(id)}">Remove photo</button></div>`,()=>{});
     showPhotos();const im=$('form').querySelector('img');im.onclick=()=>im.classList.toggle('big')},
@@ -490,7 +577,7 @@ async function checkStore(){
 
 /* updates */
 let checking=false;
-const busy=()=>Date.now()-picking<3e5||$('dlg').open||V.view==='note'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+const busy=()=>!$('sk').hidden||Date.now()-picking<3e5||$('dlg').open||V.view==='note'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
 async function checkUpdate(){
   if(framed||checking)return;checking=true;
   try{const t=await(await fetch('./',{cache:'no-cache'})).text(),v=+(t.match(/const APP=\{v:(\d+)/)||[])[1];
