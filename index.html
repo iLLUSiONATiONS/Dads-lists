@@ -122,7 +122,7 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <script>
 {
 /* For every update: raise v by 1 and say what changed. Phones update themselves and show the news once. */
-const APP={v:4,news:['Lists are simpler now: the “Add a heading” button is gone. Your lists and stores are all still here.']};
+const APP={v:5,news:['Lists are simpler now: the “Add a heading” button is gone, and on To Get you type each item under its store. Your lists and stores are all still here.']};
 const KEY='my-lists-v1', $=id=>document.getElementById(id);
 const COLORS=[['Gold','#ffb612'],['Silver','#a5b0b8'],['White','#ffffff'],['Light gold','#ffe08a'],['Bronze','#d9984a'],['Sky blue','#86bdf0'],['Coral','#ff9d8f'],['Green','#93d09a']];
 /* lists saved with the first version's colors move to the matching new ones */
@@ -239,7 +239,7 @@ function draw(){
     const open=l.items.filter(i=>!i.done),done=l.items.filter(i=>i.done&&(!only||i.head===only.id)),hs=only?[only]:l.heads;
     const loose=only?[]:open.filter(i=>!hs.some(h=>h.id===i.head));
     m.style.setProperty('--c',l.color);
-    m.innerHTML=(only?`<div class="two" style="margin-top:0"><button class="btn" data-a="open" data-id="${esc(l.id)}">Show the whole ${esc(l.name)} list</button></div>`:addRow('','Add an item')+usualRow(l,''))+loose.map(i=>row(i,l)).join('')+
+    m.innerHTML=(only?`<div class="two" style="margin-top:0"><button class="btn" data-a="open" data-id="${esc(l.id)}">Show the whole ${esc(l.name)} list</button></div>`:isShop(l)&&hs.length?'':addRow('','Add an item')+usualRow(l,''))+loose.map(i=>row(i,l)).join('')+
       (!open.length&&!hs.length?'<p class="empty">Nothing on this list yet.</p>':'')+
       hs.map(h=>{const it=open.filter(i=>i.head===h.id);return `<button class="hd" data-a="head" data-id="${esc(h.id)}"><span>${esc(h.name)}</span><em>Edit</em></button>${it.map(i=>row(i,l)).join('')}${addRow(h.id,'Add to '+h.name)}${usualRow(l,h.id)}`}).join('')+
       `<div class="two">${!only&&isShop(l)?'<button class="btn" data-a="newhead">Add New Store</button>':''}${open.length?'<button class="btn" data-a="send">Send this list</button>':''}</div>`+
