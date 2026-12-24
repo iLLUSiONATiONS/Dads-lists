@@ -83,6 +83,10 @@ textarea{display:block;width:100%;min-height:45dvh;border:2px solid var(--line);
 textarea:focus{border-color:var(--gold);outline:0}textarea::placeholder{color:var(--soft);opacity:1}
 .usual{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:8px}
 .usual button{min-height:46px;border:2px solid var(--line);border-radius:23px;padding:4px 16px;font-weight:600;overflow-wrap:anywhere}
+.note{display:flex;gap:12px;align-items:center}.note>span{flex:1}
+.note img{flex:none;width:58px;height:58px;object-fit:cover;border-radius:10px;background:var(--fill)}
+.pics{display:grid;gap:12px;margin-top:14px}.pics button{display:block;width:100%}.pics img,.zoom img{display:block;width:100%;min-height:80px;border-radius:14px;background:var(--fill)}
+.zoom{overflow:auto;max-height:62dvh;border-radius:14px}.zoom img.big{width:260%;max-width:none}
 /* calendar */
 .mon{display:flex;align-items:center;justify-content:space-between}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
@@ -121,10 +125,11 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <dialog id="dlg"><form method="dialog" id="form"></form></dialog>
 <div class="toast" id="toast" role="status" hidden><span id="tmsg"></span><button id="undo">Undo</button></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
+<input type="file" id="cam" accept="image/*" hidden>
 <script>
 {
 /* For every update: raise v by 1 and say what changed. Phones update themselves and show the news once. */
-const APP={v:7,news:['Notes now have a Save button.']};
+const APP={v:8,news:['Fixed: the Settings and Cancel buttons work again.','You can now add photos of handwritten notes. Tap “Add a photo” under General Notes.','Notes now have a Save button.']};
 document.documentElement.classList.toggle('app',!!navigator.standalone); // true only when opened from the Home Screen icon
 const KEY='my-lists-v1', $=id=>document.getElementById(id);
 const COLORS=[['Gold','#ffb612'],['Silver','#a5b0b8'],['White','#ffffff'],['Light gold','#ffe08a'],['Bronze','#d9984a'],['Sky blue','#86bdf0'],['Coral','#ff9d8f'],['Green','#93d09a']];
@@ -145,6 +150,7 @@ const fresh=()=>({v:1,size:0,notes:[],lists:[
   {id:uid(),name:'Appointments',color:COLORS[1][1],heads:[],items:[]}]});
 const okDate=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)?s:'';
 const okTime=s=>typeof s==='string'&&/^\d\d:\d\d$/.test(s)?s:'';
+const full=n=>n.text.trim()||n.photos?.length;
 function clean(d){ // accept only a well-formed backup or save
   if(!d||!Array.isArray(d.lists))return null;
   return {v:1,size:[0,1,2].includes(d.size)?d.size:0,lists:d.lists.map(l=>({id:String(l.id||uid()),name:String(l.name||'List'),
@@ -152,11 +158,12 @@ function clean(d){ // accept only a well-formed backup or save
     heads:(l.heads||[]).map(h=>({id:String(h.id||uid()),name:String(h.name||''),places:(Array.isArray(h.places)?h.places:[]).filter(p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lng)).map(p=>({lat:p.lat,lng:p.lng}))})),
     items:(l.items||[]).map(i=>({id:String(i.id||uid()),t:String(i.t||''),done:!!i.done,head:String(i.head||''),date:okDate(i.date),time:okTime(i.time)})),
     used:(Array.isArray(l.used)?l.used:(l.items||[]).filter(i=>i.t&&!i.date).map(i=>({t:i.t,head:i.head,n:1}))).map(u=>({t:String(u.t||''),head:String(u.head||''),n:+u.n||1}))})),
-    notes:(Array.isArray(d.notes)?d.notes:[]).map(n=>({id:String(n.id||uid()),text:String(n.text||'')})).filter(n=>n.text.trim())};
+    notes:(Array.isArray(d.notes)?d.notes:[]).map(n=>({id:String(n.id||uid()),text:String(n.text||''),photos:(Array.isArray(n.photos)?n.photos:[]).filter(x=>typeof x==='string')})).filter(full)};
 }
-let S,saveFailed=false;
+let S,saveFailed=false,loaded=false;
 {let raw=null;try{raw=localStorage.getItem(KEY)}catch{}
  try{S=clean(JSON.parse(raw))}catch{}
+ loaded=!!S;
  if(!S){if(raw)try{localStorage.setItem(KEY+'-damaged',raw)}catch{} S=fresh()}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));saveFailed=false}catch{if(!saveFailed)toast('This phone is not saving changes right now.');saveFailed=true}}
 let undoState=null,tTimer;
@@ -200,7 +207,8 @@ let V={view:'home'},q='';
 function row(i,l,from){return `<div class="row ${i.done?'done':''}" style="--c:${l.color}" data-id="${esc(i.id)}"><div class="under">Delete</div><div class="top">
 <button class="ck" data-a="tick" data-id="${esc(i.id)}" aria-label="${i.done?'Uncheck':'Check off'} ${esc(i.t)}"><i>${I.tick}</i></button>
 <button class="tx" data-a="item" data-id="${esc(i.id)}"><b>${esc(i.t)}</b>${i.date||from?`<small class="${i.date&&!i.done&&i.date<today()?'late':''}">${esc([when(i),from?l.name:''].filter(Boolean).join(' · '))}</small>`:''}</button></div></div>`}
-const noteRow=n=>{const [a,...b]=n.text.trim().split('\n').map(x=>x.trim()).filter(Boolean);return `<button class="note" data-a="note" data-id="${esc(n.id)}"><b>${esc(a||'New note')}</b>${b.length?`<small>${esc(b.join(' '))}</small>`:''}</button>`};
+const noteRow=n=>{const [a,...b]=n.text.trim().split('\n').map(x=>x.trim()).filter(Boolean),k=n.photos?.length||0,sub=[b.join(' '),k?k+(k===1?' photo':' photos'):''].filter(Boolean).join(' · ');
+  return `<button class="note" data-a="note" data-id="${esc(n.id)}"><span><b>${esc(a||(k?'Photo note':'New note'))}</b>${sub?`<small>${esc(sub)}</small>`:''}</span>${k?`<img data-p="${esc(n.photos[0])}" alt="">`:''}</button>`};
 const addRow=(h,ph)=>`<form class="add" data-head="${esc(h)}"><input id="add-${esc(h)}" aria-label="${esc(ph)}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="done"><button aria-label="Add">${I.plus}</button></form>`;
 function usualRow(l,h){
   if(!isShop(l))return '';
@@ -220,23 +228,24 @@ function homeBody(){
     const wide=S.lists.length%2&&n===S.lists.length-1;
     const peek=next?`Next: ${next.t}, ${when(next)}`:open.slice(0,3).map(i=>i.t).join(', ');
     return `<button class="tile ${wide?'wide':''}" style="--c:${l.color}" data-a="open" data-id="${esc(l.id)}"><b>${esc(l.name)}</b><span>${open.length?open.length+(open.length===1?' item':' items'):'Nothing here'}</span>${peek?`<small>${esc(peek)}</small>`:''}</button>`}).join('');
-  return (now.length?`<h2 class="sec" style="margin-top:0">Due now</h2>${now.map(x=>row(x.i,x.l,true)).join('')}<div style="height:20px"></div>`:'')+`<div class="tiles">${tiles}</div><button class="new" data-a="newlist">Add a list</button><h2 class="sec" style="margin-top:30px">General Notes</h2>${S.notes.map(noteRow).join('')}<button class="new" data-a="newnote">Add a note</button>`;
+  return (now.length?`<h2 class="sec" style="margin-top:0">Due now</h2>${now.map(x=>row(x.i,x.l,true)).join('')}<div style="height:20px"></div>`:'')+`<div class="tiles">${tiles}</div><button class="new" data-a="newlist">Add a list</button><h2 class="sec" style="margin-top:30px">General Notes</h2>${S.notes.map(noteRow).join('')}<div class="pair"><button class="new" data-a="newnote">Add a note</button><button class="new" data-a="photo">Add a photo</button></div>`;
 }
-function draw(){
+function draw(){paint();showPhotos()}
+function paint(){
   const m=$('main');document.documentElement.dataset.size=S.size;
   if(V.view==='list'&&!L(V.id))V={view:'home'};
   $('nHome').toggleAttribute('aria-current',V.view!=='cal');$('nCal').toggleAttribute('aria-current',V.view==='cal');
   if(V.view==='home'){
     head(new Date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}),BALL,ib('settings','gear','Settings'));
     m.innerHTML=`<input class="search" id="q" type="search" placeholder="Search" aria-label="Search all lists" autocomplete="off"><div id="body">${homeBody()}</div>`;
-    $('q').value=q;$('q').oninput=e=>{q=e.target.value;$('body').innerHTML=homeBody()};
+    $('q').value=q;$('q').oninput=e=>{q=e.target.value;$('body').innerHTML=homeBody();showPhotos()};
   }else if(V.view==='note'){
     const n=S.notes.find(x=>x.id===V.id);if(!n)return go({view:'home'});
     head('Note',ib('home','back','Back to lists'));
-    m.innerHTML=`<textarea id="note" aria-label="Note" placeholder="Type your note here"></textarea><div class="two"><button class="btn go" style="--c:var(--gold)" data-a="savenote">Save</button><button class="btn bad" data-a="delnote">Delete</button></div>`;
+    m.innerHTML=`<textarea id="note" aria-label="Note" placeholder="Type your note here"></textarea><div class="pics">${(n.photos||[]).map((x,k)=>`<button data-a="pic" data-id="${esc(x)}" aria-label="Open photo ${k+1}"><img data-p="${esc(x)}" alt="Photo ${k+1} of this note"></button>`).join('')}</div><div class="two"><button class="btn go" style="--c:var(--gold)" data-a="savenote">Save</button><button class="btn" data-a="photo">Add a photo</button><button class="btn bad" data-a="delnote">Delete</button></div>`;
     const t=$('note'),fit=()=>{t.style.height='auto';t.style.height=t.scrollHeight+4+'px'};t.value=n.text;fit();
     t.oninput=()=>{n.text=t.value;undoState=null;$('toast').hidden=true;save();fit()}; // typing is saved as he goes, so an older Undo must not wipe it
-    if(!n.text)t.focus();
+    if(!full(n))t.focus();
   }else if(V.view==='list'){
     const l=L(V.id),only=l.heads.find(h=>h.id===V.only);head(only?only.name:l.name,ib('home','back','Back to lists'),ib('editlist','pen','Edit this list'),l.color);
     const open=l.items.filter(i=>!i.done),done=l.items.filter(i=>i.done&&(!only||i.head===only.id)),hs=only?[only]:l.heads;
@@ -260,7 +269,32 @@ function draw(){
     ${next.length?`<h2 class="sec">Coming up</h2>${next.map(x=>row(x.i,x.l,true)).join('')}`:''}`;
   }
 }
-function go(v){S.notes=S.notes.filter(n=>n.text.trim()||n.id===v.id);V=v;q='';draw();scrollTo(0,0)}
+function go(v){S.notes=S.notes.filter(n=>full(n)||n.id===v.id);V=v;q='';draw();scrollTo(0,0)}
+
+/* ---------- photos: kept in this phone's own storage (IndexedDB), notes hold only their ids ---------- */
+const pics={};let dbp;
+const db=()=>dbp??=new Promise((ok,no)=>{const q=indexedDB.open('my-lists-photos',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}).catch(e=>{dbp=null;throw e});
+const tx=async(mode,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('p',mode),q=f(t.objectStore('p'));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error)})};
+const getPic=async id=>pics[id]??=await tx('readonly',o=>o.get(id));
+const putPic=async(id,data)=>{await tx('readwrite',o=>o.put(data,id));pics[id]=data};
+const goodPic=x=>typeof x==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x);
+const allPics=()=>S.notes.flatMap(n=>n.photos||[]);
+function showPhotos(){document.querySelectorAll('img[data-p]:not([src])').forEach(async e=>{try{const d=await getPic(e.dataset.p);if(d)e.src=d;else e.alt='Photo not found on this phone'}catch{e.alt='Photo could not be opened'}})}
+async function shrink(file){ // 1800px is plenty to read handwriting and keeps each photo small
+  const u=URL.createObjectURL(file);try{const im=new Image();im.src=u;await im.decode();
+    const k=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}finally{URL.revokeObjectURL(u)}}
+let picking=0,pickFor=null;
+$('cam').oncancel=()=>{picking=0};
+$('cam').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f){picking=0;return}
+  toast('Adding photo…');
+  try{const d=await shrink(f);if(!goodPic(d))throw 0;const id=uid();await putPic(id,d);
+    let n=S.notes.find(x=>x.id===pickFor);if(!n){n={id:uid(),text:'',photos:[]};S.notes.push(n)}
+    (n.photos??=[]).push(id);undoState=null;save();go({view:'note',id:n.id});toast('Photo saved')}
+  catch{toast('That photo could not be added.')}
+  picking=0};
+async function tidyPics(){ // drop photos whose notes were deleted in an earlier visit
+  if(!loaded)return;try{const keep=new Set(allPics());for(const k of await tx('readonly',o=>o.getAllKeys()))if(!keep.has(k)&&!pics[k])await tx('readwrite',o=>o.delete(k))}catch{}}
 
 /* ---------- sheets ---------- */
 let onSave=null;
@@ -313,10 +347,11 @@ function headSheet(l,h){
   if(!h)$('fT').focus();
 }
 function settings(){
+  allPics().forEach(x=>getPic(x).catch(()=>{})); // ready for a backup
   $('dlg').style.setProperty('--c','var(--gold)');
   sheet(`<h2>Settings</h2><label>Text size<select id="fS">${['Large','Larger','Largest'].map((n,k)=>`<option value="${k}" ${k===S.size?'selected':''}>${n}</option>`).join('')}</select></label>
   <div class="acts"><button type="button" class="btn" data-a="backup">Save a backup</button><button type="button" class="btn" data-a="restore">Restore a backup</button><button class="btn go">Done</button></div>
-  <p style="font-size:.86rem;color:var(--soft)">Lists are kept only on this phone. Save a backup now and then, especially before changing phones.<br>Version ${APP.v}</p>`,()=>{});
+  <p style="font-size:.86rem;color:var(--soft)">Lists, notes and photos are kept only on this phone. Save a backup now and then, especially before changing phones.<br>Version ${APP.v}</p>`,()=>{});
   $('fS').onchange=e=>{S.size=+e.target.value;save();draw()};
 }
 
@@ -327,7 +362,9 @@ function download(name,type,text){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 async function backup(){
   if(framed)return toast(PREVIEW);
-  const name='my-lists-'+today()+'.json',text=JSON.stringify(S,null,1),f=new File([text],name,{type:'application/json'});
+  const name='my-lists-'+today()+'.json',photos={};let lost=0;for(const x of allPics()){try{const d=await getPic(x);if(d)photos[x]=d;else lost++}catch{lost++}}
+  if(lost)toast(lost+(lost===1?' photo':' photos')+' could not be put in this backup.');
+  const text=JSON.stringify({...S,photos}),f=new File([text],name,{type:'application/json'});
   if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}
   download(name,'application/json',text)}
 function icsText(i){
@@ -345,8 +382,10 @@ function send(l){
   const o=l.items.filter(i=>!i.done),f=i=>'- '+i.t+(i.date?' ('+when(i)+')':'');
   const text=[l.name,...o.filter(i=>!l.heads.some(h=>h.id===i.head)).map(f),...l.heads.flatMap(h=>{const x=o.filter(i=>i.head===h.id);return x.length?['',h.name+':',...x.map(f)]:[]})].join('\n');
   shareText(text)}
-$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let d;try{d=clean(JSON.parse(await f.text()))}catch{}
-  if(!d)return toast('That file is not a My Lists backup.');mark();S=d;save();close();go({view:'home'});toast('Backup restored.',true)};
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let d,raw;try{raw=JSON.parse(await f.text());d=clean(raw)}catch{}
+  if(!d)return toast('That file is not a My Lists backup.');
+  try{for(const [k,x] of Object.entries(raw.photos||{}))if(goodPic(x))await putPic(k,x)}catch{return toast('There is not enough room on this phone for the photos in that backup.')}
+  mark();S=d;save();close();go({view:'home'});toast('Backup restored.',true)};
 
 /* ---------- actions ---------- */
 function remove(id){const f=find(id);if(!f)return;mark();f.l.items=f.l.items.filter(x=>x!==f.i);if(!f.i.done&&!f.i.date)count(f.l,f.i.t,f.i.head,-1);save();draw();toast('Deleted '+f.i.t,true)}
@@ -356,8 +395,13 @@ const A={
   open:id=>go({view:'list',id}),
   note:id=>go({view:'note',id}),
   newnote:()=>{const n={id:uid(),text:''};S.notes.push(n);go({view:'note',id:n.id})},
+  photo:()=>{pickFor=V.view==='note'?V.id:null;picking=Date.now();$('cam').click()},
+  pic:id=>{$('dlg').style.setProperty('--c','var(--gold)');sheet(`<h2>Photo</h2><div class="zoom"><img data-p="${esc(id)}" alt="Photo of a note"></div><p style="font-size:.86rem;color:var(--soft)">Tap the photo to make it bigger or smaller.</p><div class="acts"><button class="btn go">Done</button><button type="button" class="btn bad" data-a="delpic" data-id="${esc(id)}">Remove photo</button></div>`,()=>{});
+    showPhotos();const im=$('form').querySelector('img');im.onclick=()=>im.classList.toggle('big')},
+  delpic:id=>{mark();const n=S.notes.find(x=>x.id===V.id);n.photos=n.photos.filter(x=>x!==id);save();close();draw();toast('Photo removed',true)},
   delnote:()=>{mark();S.notes=S.notes.filter(n=>n.id!==V.id);save();go({view:'home'});toast('Note deleted',true)},
-  savenote:()=>{const has=S.notes.find(x=>x.id===V.id)?.text.trim();save();go({view:'home'});if(has)toast(saveFailed?'This phone is not saving changes right now.':'Note saved')},
+  savenote:()=>{const m=S.notes.find(x=>x.id===V.id),has=m&&full(m);save();go({view:'home'});if(has)toast(saveFailed?'This phone is not saving changes right now.':'Note saved')},
+  settings,close,
   newlist:()=>listSheet(),editlist:()=>listSheet(L(V.id)),
   newhead:()=>headSheet(L(V.id)),head:id=>headSheet(L(V.id),L(V.id).heads.find(h=>h.id===id)),
   here:id=>{const lid=V.id;close();saveHere(lid,id)},
@@ -421,7 +465,7 @@ async function checkStore(){
 
 /* updates */
 let checking=false;
-const busy=()=>$('dlg').open||V.view==='note'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+const busy=()=>Date.now()-picking<3e5||$('dlg').open||V.view==='note'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
 async function checkUpdate(){
   if(framed||checking)return;checking=true;
   try{const t=await(await fetch('./',{cache:'no-cache'})).text(),v=+(t.match(/const APP=\{v:(\d+)/)||[])[1];
@@ -436,7 +480,7 @@ function showNews(){
 /* new day while the app stayed open */
 let lastDay=today();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(lastDay!==today()){lastDay=today();if(!busy())draw()}checkUpdate();checkStore()});
-draw();showNews();checkUpdate();checkStore();
+draw();tidyPics();showNews();checkUpdate();checkStore();
 if(!framed){navigator.storage?.persist?.().catch(()=>{});if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
 self.__t={parseWhen,icsText};
 }
