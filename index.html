@@ -124,7 +124,7 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <script>
 {
 /* For every update: raise v by 1 and say what changed. Phones update themselves and show the news once. */
-const APP={v:6,news:['The title at the top of each list is easier to read.','Lists are simpler now: the “Add a heading” button is gone, and on To Get you type each item under its store. Your lists and stores are all still here.']};
+const APP={v:7,news:['Notes now have a Save button.']};
 document.documentElement.classList.toggle('app',!!navigator.standalone); // true only when opened from the Home Screen icon
 const KEY='my-lists-v1', $=id=>document.getElementById(id);
 const COLORS=[['Gold','#ffb612'],['Silver','#a5b0b8'],['White','#ffffff'],['Light gold','#ffe08a'],['Bronze','#d9984a'],['Sky blue','#86bdf0'],['Coral','#ff9d8f'],['Green','#93d09a']];
@@ -233,7 +233,7 @@ function draw(){
   }else if(V.view==='note'){
     const n=S.notes.find(x=>x.id===V.id);if(!n)return go({view:'home'});
     head('Note',ib('home','back','Back to lists'));
-    m.innerHTML=`<textarea id="note" aria-label="Note" placeholder="Type your note here"></textarea><div class="two"><button class="btn" data-a="sendnote">Send this note</button><button class="btn bad" data-a="delnote">Delete</button></div>`;
+    m.innerHTML=`<textarea id="note" aria-label="Note" placeholder="Type your note here"></textarea><div class="two"><button class="btn go" style="--c:var(--gold)" data-a="savenote">Save</button><button class="btn bad" data-a="delnote">Delete</button></div>`;
     const t=$('note'),fit=()=>{t.style.height='auto';t.style.height=t.scrollHeight+4+'px'};t.value=n.text;fit();
     t.oninput=()=>{n.text=t.value;undoState=null;$('toast').hidden=true;save();fit()}; // typing is saved as he goes, so an older Undo must not wipe it
     if(!n.text)t.focus();
@@ -357,7 +357,7 @@ const A={
   note:id=>go({view:'note',id}),
   newnote:()=>{const n={id:uid(),text:''};S.notes.push(n);go({view:'note',id:n.id})},
   delnote:()=>{mark();S.notes=S.notes.filter(n=>n.id!==V.id);save();go({view:'home'});toast('Note deleted',true)},
-  sendnote:()=>{const n=S.notes.find(x=>x.id===V.id);if(n.text.trim())shareText(n.text)},settings,close,
+  savenote:()=>{const has=S.notes.find(x=>x.id===V.id)?.text.trim();save();go({view:'home'});if(has)toast(saveFailed?'This phone is not saving changes right now.':'Note saved')},
   newlist:()=>listSheet(),editlist:()=>listSheet(L(V.id)),
   newhead:()=>headSheet(L(V.id)),head:id=>headSheet(L(V.id),L(V.id).heads.find(h=>h.id===id)),
   here:id=>{const lid=V.id;close();saveHere(lid,id)},
