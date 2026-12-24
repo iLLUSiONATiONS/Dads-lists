@@ -120,7 +120,7 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <script>
 {
 /* For every update: raise v by 1 and say what changed. Phones update themselves and show the news once. */
-const APP={v:1,news:['Your new list app is ready.']};
+const APP={v:2,news:['The To Get list now has an “Add New Store” button.']};
 const KEY='my-lists-v1', $=id=>document.getElementById(id);
 const COLORS=[['Gold','#ffb612'],['Silver','#a5b0b8'],['White','#ffffff'],['Light gold','#ffe08a'],['Bronze','#d9984a'],['Sky blue','#86bdf0'],['Coral','#ff9d8f'],['Green','#93d09a']];
 /* lists saved with the first version's colors move to the matching new ones */
@@ -227,7 +227,7 @@ function draw(){
     m.innerHTML=(only?`<div class="two" style="margin-top:0"><button class="btn" data-a="open" data-id="${esc(l.id)}">Show the whole ${esc(l.name)} list</button></div>`:addRow('','Add an item'))+loose.map(i=>row(i,l)).join('')+
       (!open.length&&!hs.length?'<p class="empty">Nothing on this list yet.</p>':'')+
       hs.map(h=>{const it=open.filter(i=>i.head===h.id);return `<button class="hd" data-a="head" data-id="${esc(h.id)}"><span>${esc(h.name)}</span><em>Edit</em></button>${it.map(i=>row(i,l)).join('')}${addRow(h.id,'Add to '+h.name)}`}).join('')+
-      `<div class="two">${only?'':'<button class="btn" data-a="newhead">Add a heading</button>'}${open.length?'<button class="btn" data-a="send">Send this list</button>':''}</div>`+
+      `<div class="two">${only?'':'<button class="btn" data-a="newhead">'+(isShop(l)?'Add New Store':'Add a heading')+'</button>'}${open.length?'<button class="btn" data-a="send">Send this list</button>':''}</div>`+
       (done.length?`<h2 class="sec">Done</h2>${done.map(i=>row(i,l)).join('')}<div class="two"><button class="btn bad" data-a="cleardone">Clear done items</button></div>`:'');
   }else{
     const [y,mo]=V.month,first=new Date(y,mo,1),all=dated(),map={};all.forEach(x=>(map[x.i.date]??=[]).push(x));
@@ -282,9 +282,12 @@ function listSheet(l){
   $('form').querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{color=b.dataset.col;$('form').querySelectorAll('[data-col]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   if(!l)$('fT').focus();
 }
+// shopping lists say "store", other lists say "heading"
+const isShop=l=>/\b(get|shop|shopping|grocer\w*|stores?|buy)\b/i.test(l.name)||l.heads.some(h=>h.places.length||/^(meijer|walmart|menards)$/i.test(h.name));
 function headSheet(l,h){
+  const w=isShop(l)?'store':'heading';
   $('dlg').style.setProperty('--c',l.color);
-  sheet(`<h2>${h?'Edit heading':'New heading'}</h2><label>Name<input id="fT" value="${esc(h?.name)}" autocomplete="off"></label><div class="acts">${saveBtns}${h?`<button type="button" class="btn" data-a="here" data-id="${esc(h.id)}">I'm at this store now</button>${h.places.length?`<button type="button" class="btn" data-a="forget" data-id="${esc(h.id)}">Forget this store's location</button>`:''}<button type="button" class="btn bad" data-a="delhead" data-id="${esc(h.id)}">Delete heading, keep items</button>`:''}</div>${h?`<p style="font-size:.86rem;color:var(--soft)">${h.places.length?'Location saved. Opening the app at this store brings up this list.':'Tap “I’m at this store now” while you are there. After that, opening the app at the store brings up this list.'}</p>`:''}`,()=>{
+  sheet(`<h2>${h?'Edit':'New'} ${w}</h2><label>Name<input id="fT" value="${esc(h?.name)}" autocomplete="off"></label><div class="acts">${saveBtns}${h?`<button type="button" class="btn" data-a="here" data-id="${esc(h.id)}">I'm at this store now</button>${h.places.length?`<button type="button" class="btn" data-a="forget" data-id="${esc(h.id)}">Forget this store's location</button>`:''}<button type="button" class="btn bad" data-a="delhead" data-id="${esc(h.id)}">Delete ${w}, keep items</button>`:''}</div>${h?`<p style="font-size:.86rem;color:var(--soft)">${h.places.length?'Location saved. Opening the app at this store brings up this list.':'Tap “I’m at this store now” while you are there. After that, opening the app at the store brings up this list.'}</p>`:''}`,()=>{
     const name=$('fT').value.trim();if(!name){$('fT').focus();return false}
     if(h)h.name=name;else l.heads.push({id:uid(),name,places:[]});save();draw()});
   if(!h)$('fT').focus();
