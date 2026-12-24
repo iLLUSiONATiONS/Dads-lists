@@ -25,6 +25,8 @@ button{border:0;background:none;padding:0;cursor:pointer;text-align:start;touch-
 main,header .in,nav .in{max-width:680px;margin:0 auto;padding-inline:16px}
 h1,h2,p{margin:0}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:4px solid var(--gold);margin-bottom:14px;padding-top:env(safe-area-inset-top)}
+/* Home Screen app: iOS blurs the strip just under the status bar, so keep the title below it */
+.app header{padding-top:calc(env(safe-area-inset-top) + 18px)}
 header.col{background:var(--c);color:var(--on);border-color:var(--c)}
 .ball{flex:none;width:44px;height:44px}
 header .in{display:flex;align-items:center;gap:8px;min-height:64px}
@@ -122,7 +124,8 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <script>
 {
 /* For every update: raise v by 1 and say what changed. Phones update themselves and show the news once. */
-const APP={v:5,news:['Lists are simpler now: the “Add a heading” button is gone, and on To Get you type each item under its store. Your lists and stores are all still here.']};
+const APP={v:6,news:['The title at the top of each list is easier to read.','Lists are simpler now: the “Add a heading” button is gone, and on To Get you type each item under its store. Your lists and stores are all still here.']};
+document.documentElement.classList.toggle('app',!!navigator.standalone); // true only when opened from the Home Screen icon
 const KEY='my-lists-v1', $=id=>document.getElementById(id);
 const COLORS=[['Gold','#ffb612'],['Silver','#a5b0b8'],['White','#ffffff'],['Light gold','#ffe08a'],['Bronze','#d9984a'],['Sky blue','#86bdf0'],['Coral','#ff9d8f'],['Green','#93d09a']];
 /* lists saved with the first version's colors move to the matching new ones */
