@@ -79,6 +79,8 @@ h2{font-size:1.1rem;font-weight:800}
 .note small{color:var(--soft);font-size:.86rem}
 textarea{display:block;width:100%;min-height:45dvh;border:2px solid var(--line);border-radius:14px;padding:14px;background:var(--bg);color:inherit;font:inherit;line-height:1.5;resize:none;overflow:hidden}
 textarea:focus{border-color:var(--gold);outline:0}textarea::placeholder{color:var(--soft);opacity:1}
+.usual{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:8px}
+.usual button{min-height:46px;border:2px solid var(--line);border-radius:23px;padding:4px 16px;font-weight:600;overflow-wrap:anywhere}
 /* calendar */
 .mon{display:flex;align-items:center;justify-content:space-between}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
@@ -120,7 +122,7 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <script>
 {
 /* For every update: raise v by 1 and say what changed. Phones update themselves and show the news once. */
-const APP={v:2,news:['The To Get list now has an “Add New Store” button.']};
+const APP={v:3,news:['Things you buy often now show up as buttons on your shopping list. Tap one to add it again.']};
 const KEY='my-lists-v1', $=id=>document.getElementById(id);
 const COLORS=[['Gold','#ffb612'],['Silver','#a5b0b8'],['White','#ffffff'],['Light gold','#ffe08a'],['Bronze','#d9984a'],['Sky blue','#86bdf0'],['Coral','#ff9d8f'],['Green','#93d09a']];
 /* lists saved with the first version's colors move to the matching new ones */
@@ -145,7 +147,8 @@ function clean(d){ // accept only a well-formed backup or save
   return {v:1,size:[0,1,2].includes(d.size)?d.size:0,lists:d.lists.map(l=>({id:String(l.id||uid()),name:String(l.name||'List'),
     color:COLORS.some(c=>c[1]===l.color)?l.color:COLORS[Math.max(0,OLD.indexOf(l.color))][1],
     heads:(l.heads||[]).map(h=>({id:String(h.id||uid()),name:String(h.name||''),places:(Array.isArray(h.places)?h.places:[]).filter(p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lng)).map(p=>({lat:p.lat,lng:p.lng}))})),
-    items:(l.items||[]).map(i=>({id:String(i.id||uid()),t:String(i.t||''),done:!!i.done,head:String(i.head||''),date:okDate(i.date),time:okTime(i.time)}))})),
+    items:(l.items||[]).map(i=>({id:String(i.id||uid()),t:String(i.t||''),done:!!i.done,head:String(i.head||''),date:okDate(i.date),time:okTime(i.time)})),
+    used:(Array.isArray(l.used)?l.used:(l.items||[]).filter(i=>i.t&&!i.date).map(i=>({t:i.t,head:i.head,n:1}))).map(u=>({t:String(u.t||''),head:String(u.head||''),n:+u.n||1}))})),
     notes:(Array.isArray(d.notes)?d.notes:[]).map(n=>({id:String(n.id||uid()),text:String(n.text||'')})).filter(n=>n.text.trim())};
 }
 let S,saveFailed=false;
@@ -157,6 +160,13 @@ let undoState=null,tTimer;
 const mark=()=>{undoState=JSON.stringify(S)};
 function toast(msg,undo){$('tmsg').textContent=msg;$('undo').hidden=!undo;$('toast').hidden=false;clearTimeout(tTimer);tTimer=setTimeout(()=>$('toast').hidden=true,undo?7000:4500)}
 $('undo').onclick=()=>{if(undoState){S=clean(JSON.parse(undoState));undoState=null;save();draw()}$('toast').hidden=true};
+/* usual items: how often each thing has been added to a list; shown as buttons from the 2nd time on */
+const same=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
+function count(l,t,head,by){
+  l.used??=[];const u=l.used.find(x=>same(x.t,t)&&x.head===head);
+  if(u){u.n+=by;if(u.n<1)l.used=l.used.filter(x=>x!==u)}else if(by>0)l.used.push({t,head,n:1});
+  if(l.used.length>300)l.used=l.used.sort((a,b)=>b.n-a.n).slice(0,250)}
+const usuals=l=>(l.used||[]).filter(u=>u.n>1).sort((a,b)=>b.n-a.n);
 const L=id=>S.lists.find(l=>l.id===id);
 function find(id){for(const l of S.lists){const i=l.items.find(x=>x.id===id);if(i)return{l,i}}return null}
 
@@ -189,6 +199,11 @@ function row(i,l,from){return `<div class="row ${i.done?'done':''}" style="--c:$
 <button class="tx" data-a="item" data-id="${esc(i.id)}"><b>${esc(i.t)}</b>${i.date||from?`<small class="${i.date&&!i.done&&i.date<today()?'late':''}">${esc([when(i),from?l.name:''].filter(Boolean).join(' · '))}</small>`:''}</button></div></div>`}
 const noteRow=n=>{const [a,...b]=n.text.trim().split('\n').map(x=>x.trim()).filter(Boolean);return `<button class="note" data-a="note" data-id="${esc(n.id)}"><b>${esc(a||'New note')}</b>${b.length?`<small>${esc(b.join(' '))}</small>`:''}</button>`};
 const addRow=(h,ph)=>`<form class="add" data-head="${esc(h)}"><input id="add-${esc(h)}" aria-label="${esc(ph)}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="done"><button aria-label="Add">${I.plus}</button></form>`;
+function usualRow(l,h){
+  if(!isShop(l))return '';
+  const at=x=>l.heads.some(k=>k.id===x)?x:'';
+  const u=usuals(l).filter(x=>at(x.head)===h&&!l.items.some(i=>!i.done&&same(i.t,x.t)&&at(i.head)===h)).slice(0,8);
+  return u.length?`<div class="usual" role="group" aria-label="Usual items">${u.map(x=>`<button data-a="again" data-id="${l.used.indexOf(x)}">+ ${esc(x.t)}</button>`).join('')}</div>`:''}
 function head(title,left,right,color){const h=$('head');h.className=color?'col':'';h.style.setProperty('--c',color||'');h.innerHTML=`<div class="in">${left||''}<h1>${esc(title)}</h1>${right||''}</div>`;
   document.querySelector('meta[name=theme-color]').content=color||'#101820'}
 const ib=(a,icon,label)=>`<button class="ib" data-a="${a}" aria-label="${label}">${I[icon]}</button>`;
@@ -224,9 +239,9 @@ function draw(){
     const open=l.items.filter(i=>!i.done),done=l.items.filter(i=>i.done&&(!only||i.head===only.id)),hs=only?[only]:l.heads;
     const loose=only?[]:open.filter(i=>!hs.some(h=>h.id===i.head));
     m.style.setProperty('--c',l.color);
-    m.innerHTML=(only?`<div class="two" style="margin-top:0"><button class="btn" data-a="open" data-id="${esc(l.id)}">Show the whole ${esc(l.name)} list</button></div>`:addRow('','Add an item'))+loose.map(i=>row(i,l)).join('')+
+    m.innerHTML=(only?`<div class="two" style="margin-top:0"><button class="btn" data-a="open" data-id="${esc(l.id)}">Show the whole ${esc(l.name)} list</button></div>`:addRow('','Add an item')+usualRow(l,''))+loose.map(i=>row(i,l)).join('')+
       (!open.length&&!hs.length?'<p class="empty">Nothing on this list yet.</p>':'')+
-      hs.map(h=>{const it=open.filter(i=>i.head===h.id);return `<button class="hd" data-a="head" data-id="${esc(h.id)}"><span>${esc(h.name)}</span><em>Edit</em></button>${it.map(i=>row(i,l)).join('')}${addRow(h.id,'Add to '+h.name)}`}).join('')+
+      hs.map(h=>{const it=open.filter(i=>i.head===h.id);return `<button class="hd" data-a="head" data-id="${esc(h.id)}"><span>${esc(h.name)}</span><em>Edit</em></button>${it.map(i=>row(i,l)).join('')}${addRow(h.id,'Add to '+h.name)}${usualRow(l,h.id)}`}).join('')+
       `<div class="two">${only?'':'<button class="btn" data-a="newhead">'+(isShop(l)?'Add New Store':'Add a heading')+'</button>'}${open.length?'<button class="btn" data-a="send">Send this list</button>':''}</div>`+
       (done.length?`<h2 class="sec">Done</h2>${done.map(i=>row(i,l)).join('')}<div class="two"><button class="btn bad" data-a="cleardone">Clear done items</button></div>`:'');
   }else{
@@ -276,10 +291,12 @@ function listSheet(l){
   sheet(`<h2>${l?'Edit list':'New list'}</h2><label>Name<input id="fT" value="${esc(l?.name)}" autocomplete="off"></label>
   <div class="sw" role="group" aria-label="Color">${COLORS.map(c=>`<button type="button" data-col="${c[1]}" style="--c:${c[1]}" aria-label="${c[0]}" aria-pressed="${c[1]===color}"></button>`).join('')}</div>
   ${l&&S.lists.length>1?'<div class="pair"><button type="button" class="btn" data-a="up">Move earlier</button><button type="button" class="btn" data-a="down">Move later</button></div>':''}
+  ${l&&isShop(l)&&usuals(l).length?`<label style="cursor:default">Usual items (tap to remove)</label><div class="usual">${usuals(l).map(u=>`<button type="button" data-un="${l.used.indexOf(u)}" aria-label="Remove ${esc(u.t)}">${esc(u.t)} ×</button>`).join('')}</div>`:''}
   <div class="acts">${saveBtns}${l?'<button type="button" class="btn bad" data-a="dellist">Delete this list</button>':''}</div>`,()=>{
     const name=$('fT').value.trim();if(!name){$('fT').focus();return false}
     if(l){const c=L(l.id);c.name=name;c.color=color}else S.lists.push({id:uid(),name,color,heads:[],items:[]});save();draw()});
   $('form').querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{color=b.dataset.col;$('form').querySelectorAll('[data-col]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  const gone=l?l.used:[];$('form').querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>{const u=gone[+b.dataset.un];l.used=l.used.filter(x=>x!==u);b.remove();save();draw()});
   if(!l)$('fT').focus();
 }
 // shopping lists say "store", other lists say "heading"
@@ -329,7 +346,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
   if(!d)return toast('That file is not a My Lists backup.');mark();S=d;save();close();go({view:'home'});toast('Backup restored.',true)};
 
 /* ---------- actions ---------- */
-function remove(id){const f=find(id);if(!f)return;mark();f.l.items=f.l.items.filter(x=>x!==f.i);save();draw();toast('Deleted '+f.i.t,true)}
+function remove(id){const f=find(id);if(!f)return;mark();f.l.items=f.l.items.filter(x=>x!==f.i);if(!f.i.done&&!f.i.date)count(f.l,f.i.t,f.i.head,-1);save();draw();toast('Deleted '+f.i.t,true)}
 const A={
   home:()=>go({view:'home'}),
   cal:()=>{const d=new Date();go({view:'cal',month:[d.getFullYear(),d.getMonth()],day:today()})},
@@ -342,10 +359,13 @@ const A={
   newhead:()=>headSheet(L(V.id)),head:id=>headSheet(L(V.id),L(V.id).heads.find(h=>h.id===id)),
   here:id=>{const lid=V.id;close();saveHere(lid,id)},
   forget:id=>{mark();L(V.id).heads.find(h=>h.id===id).places=[];save();close();toast('Location forgotten',true)},
-  delhead:id=>{mark();const l=L(V.id);l.heads=l.heads.filter(h=>h.id!==id);l.items.forEach(i=>{if(i.head===id)i.head=''});save();close();draw();toast('Heading deleted',true)},
+  delhead:id=>{mark();const l=L(V.id);l.heads=l.heads.filter(h=>h.id!==id);l.items.forEach(i=>{if(i.head===id)i.head=''});(l.used||[]).forEach(u=>{if(u.head===id)u.head=''});save();close();draw();toast('Heading deleted',true)},
   dellist:()=>{const l=L(V.id);mark();S.lists=S.lists.filter(x=>x!==l);save();close();go({view:'home'});toast('Deleted '+l.name,true)},
   up:()=>move(-1),down:()=>move(1),
   tick:id=>{const f=find(id);mark();f.i.done=!f.i.done;save();draw();if(f.i.done)toast('Done: '+f.i.t,true)},
+  again:n=>{const l=L(V.id),u=l.used[+n];if(!u)return;mark();const old=l.items.find(i=>i.done&&!i.date&&i.head===u.head&&same(i.t,u.t));
+    if(old){old.done=false;l.items=[...l.items.filter(i=>i!==old),old]}else l.items.push({id:uid(),t:u.t,done:false,head:u.head,date:'',time:''});
+    u.n++;save();draw();toast('Added '+u.t,true)},
   item:id=>{const f=find(id);itemSheet(f.i,f.l)},
   del:id=>{close();remove(id)},
   nodate:()=>{$('fD').value='';$('fH').value='';$('fN').hidden=true},
@@ -363,7 +383,7 @@ let swiped=false;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;if(swiped&&b.closest('.row')){swiped=false;return}if(b.type==='submit'&&b.closest('dialog'))e.preventDefault();A[b.dataset.a](b.dataset.id)});
 $('main').addEventListener('submit',e=>{e.preventDefault();const f=e.target,inp=f.querySelector('input'),t=inp.value.trim();if(!t){inp.focus();return}
   mark();const w=parseWhen(t),i={id:uid(),t,done:false,head:f.dataset.head,date:'',time:'',...w};
-  L(V.id).items.push(i);save();draw();const n=$(inp.id);if(n){n.focus({preventScroll:true});n.scrollIntoView({block:'nearest'})}
+  L(V.id).items.push(i);if(!i.date)count(L(V.id),t,i.head,1);save();draw();const n=$(inp.id);if(n){n.focus({preventScroll:true});n.scrollIntoView({block:'nearest'})}
   if(w)toast('On the calendar: '+when(i),true)});
 
 /* swipe left to delete */
