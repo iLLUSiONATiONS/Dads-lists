@@ -108,6 +108,9 @@ dialog textarea{min-height:120px;overflow:auto;font-size:1rem;font-weight:500;ba
 #skC button[data-w] i{display:block;border-radius:50%;background:currentColor}#skC b{width:1px;height:32px;background:var(--line);margin:0 4px}
 @media (max-height:500px){#sk{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1fr)}#sk .top,#skP{grid-column:1/-1}#sk .top button{height:38px}#sk .bar{padding-block:4px}#sk #skT button{height:44px;font-size:0}}
 #skP{flex:1;position:relative;overflow:hidden;background:#3a4753;min-height:0}#skP canvas{position:absolute;touch-action:none}#skL{cursor:crosshair}
+.box{border:2px solid var(--k);border-radius:20px;overflow:hidden;margin:0 0 20px;padding:0 12px 12px}.tiles~.box{margin:28px 0 0}
+.box h2{background:var(--k);color:var(--on);margin:0 -12px 10px;padding:10px 14px;font-size:1.25rem}
+.box .row:last-child,.box .note:last-child{border-bottom:0}.box .row .top{background:var(--bg)}
 /* calendar */
 .mon{display:flex;align-items:center;justify-content:space-between}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
@@ -154,7 +157,7 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <script>
 {
 /* For every update: raise v by 1 and say what changed. Phones update themselves and show the news once. */
-const APP={v:12,news:['Tap “Add a whole list” to paste a note and turn each line into an item.','Sketches can have names, and Search finds them.','You can send a sketch or photo to someone.']};
+const APP={v:13,news:['Sections on the home screen now have colored titles, so they are easier to tell apart.']};
 document.documentElement.classList.toggle('app',!!navigator.standalone); // true only when opened from the Home Screen icon
 const KEY='my-lists-v1', $=id=>document.getElementById(id);
 const COLORS=[['Gold','#ffb612'],['Silver','#a5b0b8'],['White','#ffffff'],['Light gold','#ffe08a'],['Bronze','#d9984a'],['Sky blue','#86bdf0'],['Coral','#ff9d8f'],['Green','#93d09a']];
@@ -253,6 +256,7 @@ function head(title,left,right,color){const h=$('head');h.className=color?'col':
 const ib=(a,icon,label)=>`<button class="ib" data-a="${a}" aria-label="${label}">${I[icon]}</button>`;
 
 const sketchGrid=a=>a.length?`<div class="sks">${a.map(k=>`<button data-a="sketch" data-id="${esc(k.id)}"><img data-k="${esc(k.id)}" alt="">${k.name?`<b>${esc(k.name)}</b>`:''}${esc(k.at?fmtDate(k.at):'Sketch')}</button>`).join('')}</div>`:'';
+const box=(t,c,b)=>`<section class="box" style="--k:${c}"><h2>${t}</h2>${b}</section>`;
 function homeBody(){
   const s=q.trim().toLowerCase();
   if(s){const hits=S.lists.flatMap(l=>l.items.filter(i=>i.t.toLowerCase().includes(s)).map(i=>row(i,l,true))).concat(S.notes.filter(n=>n.text.toLowerCase().includes(s)).map(noteRow));
@@ -264,8 +268,7 @@ function homeBody(){
     const peek=next?`Next: ${next.t}, ${when(next)}`:open.slice(0,3).map(i=>i.t).join(', ');
     return `<button class="tile ${wide?'wide':''}" style="--c:${l.color}" data-a="open" data-id="${esc(l.id)}"><b>${esc(l.name)}</b><span>${open.length?open.length+(open.length===1?' item':' items'):'Nothing here'}</span>${peek?`<small>${esc(peek)}</small>`:''}</button>`}).join('');
   const pins=S.notes.filter(n=>n.pin);
-  return (pins.length?`<h2 class="sec" style="margin-top:0">Pinned</h2>${pins.map(noteRow).join('')}<div style="height:20px"></div>`:'')+(now.length?`<h2 class="sec" style="margin-top:0">Due now</h2>${now.map(x=>row(x.i,x.l,true)).join('')}<div style="height:20px"></div>`:'')+`<div class="tiles">${tiles}</div><button class="new" data-a="newlist">Add a list</button><h2 class="sec" style="margin-top:30px">General Notes</h2>${S.notes.filter(n=>!n.pin).map(noteRow).join('')}<div class="pair"><button class="new" data-a="newnote">Add a note</button><button class="new" data-a="photo">Add a photo</button></div>
-  <h2 class="sec" style="margin-top:30px">Sketches</h2>${sketchGrid(S.sketches)}<button class="new" data-a="newsketch">New sketch</button>`;
+  return (pins.length?box('Pinned','#ffb612',pins.map(noteRow).join('')):'')+(now.length?box('Due now','#ff8f80',now.map(x=>row(x.i,x.l,true)).join('')):'')+`<div class="tiles">${tiles}</div><button class="new" data-a="newlist">Add a list</button>${box('General Notes','#ffb612',S.notes.filter(n=>!n.pin).map(noteRow).join('')+'<div class="pair"><button class="new" data-a="newnote">Add a note</button><button class="new" data-a="photo">Add a photo</button></div>')}${box('Sketches','#a5b0b8',sketchGrid(S.sketches)+'<button class="new" data-a="newsketch">New sketch</button>')}`;
 }
 function draw(){paint();showPhotos()}
 function paint(){
