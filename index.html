@@ -2,14 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>My Lists</title>
+<title>Dad’s Notes</title>
+<meta property="og:title" content="Dad’s Notes">
+<meta property="og:image" content="https://illusionations.github.io/Dads-lists/icon-512.png">
 <meta name="claude:search" content="A simple, ad-free list app for a phone. Big black-and-gold themed tiles open lists such as To Do, To Get and Appointments; items can be checked off, grouped by store, and given a date that puts them on a month calendar. A General Notes section below holds free-form notes. Also a notes app, shopping list, to-do list and appointment planner.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101820">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="My Lists">
+<meta name="apple-mobile-web-app-title" content="Dad’s Notes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
@@ -152,7 +154,7 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <script>
 {
 /* For every update: raise v by 1 and say what changed. Phones update themselves and show the news once. */
-const APP={v:10,news:['You can now draw. Tap “New sketch” at the bottom of the home screen.']};
+const APP={v:11,news:['The app is now called Dad’s Notes. Everything you saved is still here.']};
 document.documentElement.classList.toggle('app',!!navigator.standalone); // true only when opened from the Home Screen icon
 const KEY='my-lists-v1', $=id=>document.getElementById(id);
 const COLORS=[['Gold','#ffb612'],['Silver','#a5b0b8'],['White','#ffffff'],['Light gold','#ffe08a'],['Bronze','#d9984a'],['Sky blue','#86bdf0'],['Coral','#ff9d8f'],['Green','#93d09a']];
@@ -469,7 +471,7 @@ function download(name,type,text){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 async function backup(){
   if(framed)return toast(PREVIEW);
-  const name='my-lists-'+today()+'.json',photos={};let lost=0;for(const x of allPics()){try{const d=await getPic(x);if(d)photos[x]=d;else lost++}catch{lost++}}
+  const name='dads-notes-'+today()+'.json',photos={};let lost=0;for(const x of allPics()){try{const d=await getPic(x);if(d)photos[x]=d;else lost++}catch{lost++}}
   if(lost)toast(lost+(lost===1?' picture':' pictures')+' could not be put in this backup.');
   const text=JSON.stringify({...S,photos}),f=new File([text],name,{type:'application/json'});
   if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}
@@ -491,7 +493,7 @@ function send(l){
   const text=[l.name,...o.filter(i=>!l.heads.some(h=>h.id===i.head)).map(f),...l.heads.flatMap(h=>{const x=o.filter(i=>i.head===h.id);return x.length?['',h.name+':',...x.map(f)]:[]})].join('\n');
   shareText(text)}
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let d,raw;try{raw=JSON.parse(await f.text());d=clean(raw)}catch{}
-  if(!d)return toast('That file is not a My Lists backup.');
+  if(!d)return toast('That file is not a Dad’s Notes backup.');
   try{for(const [k,x] of Object.entries(raw.photos||{}))if(goodPic(x)||readSketch(x)){await putPic(k,x);delete thumbs[k]}}catch{return toast('There is not enough room on this phone for the photos in that backup.')}
   mark();S=d;save();close();go({view:'home'});toast('Backup restored.',true)};
 
