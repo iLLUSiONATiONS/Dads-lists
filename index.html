@@ -93,8 +93,8 @@ a.btn{display:grid;place-items:center;color:var(--ink);text-decoration:none}a.bt
 summary{min-height:52px;display:flex;align-items:center;font-weight:700;cursor:pointer}summary::after{content:"+";margin-left:auto;font-size:1.5rem;color:var(--gold)}details[open]>summary::after{content:"\2013"}summary::-webkit-details-marker{display:none}
 details{border-block:1px solid var(--line)}details[open]{padding-bottom:14px}details label+label{margin-top:12px}details[hidden]{display:none}
 dialog textarea{min-height:120px;overflow:auto;font-size:1rem;font-weight:500;background:var(--bg)}
-.sks{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:8px}
-.sks button{text-align:center;font-size:.86rem;font-weight:600;color:var(--soft)}.sks img{display:block;width:100%;height:150px;object-fit:contain;background:#fff;border-radius:14px;margin-bottom:4px}
+.sks{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:8px}
+.sks b{display:block;color:var(--ink);overflow-wrap:anywhere}.sks button{text-align:center;font-size:.86rem;font-weight:600;color:var(--soft)}.sks img{display:block;width:100%;height:150px;object-fit:contain;background:#fff;border-radius:14px;margin-bottom:4px}
 /* sketch page: fixed px so big text settings never crowd the paper */
 #sk{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;font-size:15px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #sk[hidden],#sk [hidden]{display:none!important}.app #sk{padding-top:calc(env(safe-area-inset-top) + 18px)}
@@ -144,7 +144,7 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <button data-a="cal" id="nCal"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</button>
 </div></nav>
 <div id="sk" role="dialog" aria-label="Sketch" hidden>
-<div class="bar top"><button class="go" id="skSave">Save</button><button id="skU" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-4"/></svg></button><button id="skR" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M16 5l4 4-4 4M20 9H10a5 5 0 000 10h4"/></svg></button><button id="skX">Clear</button><button id="skD" class="bad">Delete</button></div>
+<div class="bar top"><button class="go" id="skSave">Save</button><button id="skU" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-4"/></svg></button><button id="skR" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M16 5l4 4-4 4M20 9H10a5 5 0 000 10h4"/></svg></button><button id="skX">Clear</button><button id="skD">More</button></div>
 <div id="skP"><canvas id="skB"></canvas><canvas id="skL" aria-label="Drawing paper"></canvas></div>
 <div class="bar" id="skT"></div><div class="bar" id="skC"></div></div>
 <dialog id="dlg"><form method="dialog" id="form"></form></dialog>
@@ -154,7 +154,7 @@ label input,label select{height:54px;width:100%;border:2px solid var(--line);bor
 <script>
 {
 /* For every update: raise v by 1 and say what changed. Phones update themselves and show the news once. */
-const APP={v:11,news:['The app is now called Dad’s Notes. Everything you saved is still here.']};
+const APP={v:12,news:['Tap “Add a whole list” to paste a note and turn each line into an item.','Sketches can have names, and Search finds them.','You can send a sketch or photo to someone.']};
 document.documentElement.classList.toggle('app',!!navigator.standalone); // true only when opened from the Home Screen icon
 const KEY='my-lists-v1', $=id=>document.getElementById(id);
 const COLORS=[['Gold','#ffb612'],['Silver','#a5b0b8'],['White','#ffffff'],['Light gold','#ffe08a'],['Bronze','#d9984a'],['Sky blue','#86bdf0'],['Coral','#ff9d8f'],['Green','#93d09a']];
@@ -186,7 +186,7 @@ function clean(d){ // accept only a well-formed backup or save
     items:(l.items||[]).map(i=>({id:String(i.id||uid()),t:String(i.t||''),done:!!i.done,head:String(i.head||''),date:okDate(i.date),time:okTime(i.time),...extras(i)})),
     used:(Array.isArray(l.used)?l.used:(l.items||[]).filter(i=>i.t&&!i.date).map(i=>({t:i.t,head:i.head,n:1}))).map(u=>({t:String(u.t||''),head:String(u.head||''),n:+u.n||1}))})),
     notes:(Array.isArray(d.notes)?d.notes:[]).map(n=>({id:String(n.id||uid()),text:String(n.text||''),pin:!!n.pin,photos:(Array.isArray(n.photos)?n.photos:[]).filter(x=>typeof x==='string')})).filter(full),
-    sketches:(Array.isArray(d.sketches)?d.sketches:[]).filter(k=>typeof k?.id==='string').map(k=>({id:k.id,at:okDate(k.at)}))};
+    sketches:(Array.isArray(d.sketches)?d.sketches:[]).filter(k=>typeof k?.id==='string').map(k=>({id:k.id,at:okDate(k.at),name:String(k.name||'')}))};
 }
 let S,saveFailed=false,loaded=false;
 {let raw=null;try{raw=localStorage.getItem(KEY)}catch{}
@@ -252,9 +252,11 @@ function head(title,left,right,color){const h=$('head');h.className=color?'col':
   document.querySelector('meta[name=theme-color]').content=color||'#101820'}
 const ib=(a,icon,label)=>`<button class="ib" data-a="${a}" aria-label="${label}">${I[icon]}</button>`;
 
+const sketchGrid=a=>a.length?`<div class="sks">${a.map(k=>`<button data-a="sketch" data-id="${esc(k.id)}"><img data-k="${esc(k.id)}" alt="">${k.name?`<b>${esc(k.name)}</b>`:''}${esc(k.at?fmtDate(k.at):'Sketch')}</button>`).join('')}</div>`:'';
 function homeBody(){
   const s=q.trim().toLowerCase();
   if(s){const hits=S.lists.flatMap(l=>l.items.filter(i=>i.t.toLowerCase().includes(s)).map(i=>row(i,l,true))).concat(S.notes.filter(n=>n.text.toLowerCase().includes(s)).map(noteRow));
+    const sk=S.sketches.filter(k=>k.name.toLowerCase().includes(s));if(sk.length)hits.push(sketchGrid(sk));
     return hits.length?hits.join(''):`<p class="empty">Nothing found for “${esc(q.trim())}”.</p>`}
   const now=dated().filter(x=>!x.i.done&&x.i.date<=today());
   const tiles=S.lists.map((l,n)=>{const open=l.items.filter(i=>!i.done),next=open.filter(i=>i.date>=today()&&i.date).sort((a,b)=>byWhen({i:a},{i:b}))[0];
@@ -263,7 +265,7 @@ function homeBody(){
     return `<button class="tile ${wide?'wide':''}" style="--c:${l.color}" data-a="open" data-id="${esc(l.id)}"><b>${esc(l.name)}</b><span>${open.length?open.length+(open.length===1?' item':' items'):'Nothing here'}</span>${peek?`<small>${esc(peek)}</small>`:''}</button>`}).join('');
   const pins=S.notes.filter(n=>n.pin);
   return (pins.length?`<h2 class="sec" style="margin-top:0">Pinned</h2>${pins.map(noteRow).join('')}<div style="height:20px"></div>`:'')+(now.length?`<h2 class="sec" style="margin-top:0">Due now</h2>${now.map(x=>row(x.i,x.l,true)).join('')}<div style="height:20px"></div>`:'')+`<div class="tiles">${tiles}</div><button class="new" data-a="newlist">Add a list</button><h2 class="sec" style="margin-top:30px">General Notes</h2>${S.notes.filter(n=>!n.pin).map(noteRow).join('')}<div class="pair"><button class="new" data-a="newnote">Add a note</button><button class="new" data-a="photo">Add a photo</button></div>
-  <h2 class="sec" style="margin-top:30px">Sketches</h2>${S.sketches.length?`<div class="sks">${S.sketches.map(k=>`<button data-a="sketch" data-id="${esc(k.id)}"><img data-k="${esc(k.id)}" alt="Sketch">${esc(k.at?fmtDate(k.at):'Sketch')}</button>`).join('')}</div>`:''}<button class="new" data-a="newsketch">New sketch</button>`;
+  <h2 class="sec" style="margin-top:30px">Sketches</h2>${sketchGrid(S.sketches)}<button class="new" data-a="newsketch">New sketch</button>`;
 }
 function draw(){paint();showPhotos()}
 function paint(){
@@ -289,7 +291,7 @@ function paint(){
     m.innerHTML=(only?`<div class="two" style="margin-top:0"><button class="btn" data-a="open" data-id="${esc(l.id)}">Show the whole ${esc(l.name)} list</button></div>`:isShop(l)&&hs.length?'':addRow('','Add an item')+usualRow(l,''))+loose.map(i=>row(i,l)).join('')+
       (!open.length&&!hs.length?'<p class="empty">Nothing on this list yet.</p>':'')+
       hs.map(h=>{const it=open.filter(i=>i.head===h.id);return `<button class="hd" data-a="head" data-id="${esc(h.id)}"><span>${esc(h.name)}</span><em>Edit</em></button>${it.map(i=>row(i,l)).join('')}${addRow(h.id,'Add to '+h.name)}${usualRow(l,h.id)}`}).join('')+
-      `<div class="two">${!only&&isShop(l)?'<button class="btn" data-a="newhead">Add New Store</button>':''}${open.length?'<button class="btn" data-a="send">Send this list</button>':''}</div>`+
+      `<div class="two">${!only&&isShop(l)?'<button class="btn" data-a="newhead">Add New Store</button>':''}<button class="btn" data-a="bulk">Add a whole list</button>${open.length?'<button class="btn" data-a="send">Send this list</button>':''}</div>`+
       (done.length?`<h2 class="sec">Done</h2>${done.map(i=>row(i,l)).join('')}<div class="two"><button class="btn bad" data-a="cleardone">Clear done items</button></div>`:'');
   }else{
     const [y,mo]=V.month,first=new Date(y,mo,1),all=dated(),map={};all.forEach(x=>(map[x.i.date]??=[]).push(x));
@@ -350,7 +352,7 @@ function stroke(x,k){
   else{x.moveTo(p[0],p[1]);if(k.t==='l'||n<6)x.lineTo(p[n-2]+(n===2?.01:0),p[n-1]);
     else{for(let i=2;i<n-2;i+=2)x.quadraticCurveTo(p[i],p[i+1],(p[i]+p[i+2])/2,(p[i+1]+p[i+3])/2);x.lineTo(p[n-2],p[n-1])}}
   x.stroke();x.restore()}
-function thumb(k){const c=document.createElement('canvas'),z=360/Math.max(k.w,k.h);c.width=k.w*z;c.height=k.h*z;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.scale(z,z);k.s.forEach(q=>stroke(x,q));return c.toDataURL()}
+function thumb(k,size=360){const c=document.createElement('canvas'),z=size/Math.max(k.w,k.h);c.width=k.w*z;c.height=k.h*z;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.scale(z,z);k.s.forEach(q=>stroke(x,q));return c.toDataURL()}
 let K=null,live=null,ptr=null,pen=false,raf=0,z=1,tool='p',ink=0,wid=1;
 const kept=()=>K.s.slice(K.s.findLastIndex(k=>k.t==='x')+1);
 const cx=(id)=>{const c=$(id),x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);const d=c.width/K.w;x.scale(d,d);return x};
@@ -374,12 +376,17 @@ async function openSketch(id){
 /* saved after every stroke, so a phone call or a dead battery loses nothing */
 async function keep(){const k=K,s=kept();if(!s.length)return true;
   const at=S.sketches.find(x=>x.id===k.id);
-  try{await putPic(k.id,JSON.stringify({w:k.w,h:k.h,s}));delete thumbs[k.id];if(!at&&!S.sketches.some(x=>x.id===k.id)){S.sketches.unshift({id:k.id,at:today()});save()}return true}
+  try{await putPic(k.id,JSON.stringify({w:k.w,h:k.h,s}));delete thumbs[k.id];if(!at&&!S.sketches.some(x=>x.id===k.id)){S.sketches.unshift({id:k.id,at:today(),name:k.name||''});save()}return true}
   catch{toast('This phone could not save the sketch.');return false}}
 function shut(){$('sk').hidden=true;document.body.style.overflow='';for(const e of[$('head'),$('main'),document.querySelector('nav')])e.inert=false;K=null;draw()}
 $('skSave').onclick=async()=>{const k=K;if(!k)return;if(!kept().length){S.sketches=S.sketches.filter(x=>x.id!==k.id);save();return shut()}
-  if(await keep()&&K===k){shut();toast('Sketch saved')}};
-$('skD').onclick=()=>{const id=K.id;mark();S.sketches=S.sketches.filter(x=>x.id!==id);save();shut();toast('Sketch deleted',true)};
+  if(await keep()&&K===k){shut();const x=S.sketches.find(a=>a.id===k.id);if(!k.isNew||!x||x.name)return toast('Sketch saved');
+    $('dlg').style.setProperty('--c','var(--gold)');
+    sheet(`<h2>Sketch saved</h2><label>Give it a name<input id="fT" placeholder="Deck measurements" autocomplete="off"></label><div class="acts"><button class="btn go">Save name</button><button type="button" class="btn" data-a="close">Skip</button></div>`,()=>{x.name=$('fT').value.trim();save();draw()})}};
+$('skD').onclick=()=>{const k=K,x=S.sketches.find(a=>a.id===k.id);$('dlg').style.setProperty('--c','var(--gold)');
+  sheet(`<h2>Sketch</h2><label>Name<input id="fT" value="${esc(x?.name||k.name)}" placeholder="Deck measurements" autocomplete="off"></label><div class="acts"><button class="btn go">Done</button><button type="button" class="btn" data-a="sendsketch">Send sketch</button><button type="button" class="btn bad" data-a="delsketch">Delete sketch</button></div>`,()=>{
+    k.name=$('fT').value.trim();const a=S.sketches.find(a=>a.id===k.id);if(a){a.name=k.name;save()}})};
+function delSketch(){const id=K.id;close();mark();S.sketches=S.sketches.filter(x=>x.id!==id);save();shut();toast('Sketch deleted',true)}
 $('skU').onclick=()=>{if(K.s.length){K.redo.push(K.s.pop());paper();keep()}};
 $('skR').onclick=()=>{if(K.redo.length){K.s.push(K.redo.pop());paper();keep()}};
 $('skX').onclick=()=>{K.s.push({t:'x'});K.redo=[];paper()};
@@ -485,6 +492,11 @@ function icsText(i){
   else{const n=day(i.date);n.setDate(n.getDate()+1);a='DTSTART;VALUE=DATE:'+d;b='DTEND;VALUE=DATE:'+iso(n).replace(/-/g,'')}
   const al=t=>['BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+e(i.t),'TRIGGER:'+t,'END:VALARM'];
   return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//My Lists//EN','BEGIN:VEVENT','UID:'+i.id+'@my-lists','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),a,b,'SUMMARY:'+e(i.t),...rule(i),...(i.place?['LOCATION:'+e(i.place)]:[]),...(i.phone||i.ask?['DESCRIPTION:'+e([i.phone,i.ask].filter(Boolean).join('\n'))]:[]),...(i.time?[...al('-P1D'),...al('-PT1H')]:al('PT9H')),'END:VEVENT','END:VCALENDAR',''].join('\r\n')}
+async function sendPic(data,name){ // no waiting before share(): iPhones only allow it straight from the tap
+  if(framed)return toast(PREVIEW);
+  const [h,b]=data.split(','),type=h.slice(5,h.indexOf(';')),f=new File([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],(name.replace(/[^\w -]+/g,'').trim()||'picture')+(type==='image/png'?'.png':'.jpg'),{type});
+  if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 async function shareText(text){
   if(navigator.share&&!framed)try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(text);toast('Copied. Paste it into a message.')}catch{toast(PREVIEW)}}
@@ -507,8 +519,10 @@ const A={
   newnote:()=>{const n={id:uid(),text:''};S.notes.push(n);go({view:'note',id:n.id})},
   newsketch:()=>openSketch(),sketch:id=>openSketch(id),
   photo:()=>{pickFor=V.view==='note'?V.id:null;picking=Date.now();$('cam').click()},
-  pic:id=>{$('dlg').style.setProperty('--c','var(--gold)');sheet(`<h2>Photo</h2><div class="zoom"><img data-p="${esc(id)}" alt="Photo of a note"></div><p style="font-size:.86rem;color:var(--soft)">Tap the photo to make it bigger or smaller.</p><div class="acts"><button class="btn go">Done</button><button type="button" class="btn bad" data-a="delpic" data-id="${esc(id)}">Remove photo</button></div>`,()=>{});
+  pic:id=>{$('dlg').style.setProperty('--c','var(--gold)');sheet(`<h2>Photo</h2><div class="zoom"><img data-p="${esc(id)}" alt="Photo of a note"></div><p style="font-size:.86rem;color:var(--soft)">Tap the photo to make it bigger or smaller.</p><div class="acts"><button class="btn go">Done</button><button type="button" class="btn" data-a="sendpic" data-id="${esc(id)}">Send photo</button><button type="button" class="btn bad" data-a="delpic" data-id="${esc(id)}">Remove photo</button></div>`,()=>{});
     showPhotos();const im=$('form').querySelector('img');im.onclick=()=>im.classList.toggle('big')},
+  sendpic:id=>{if(pics[id])sendPic(pics[id],'note photo')},
+  sendsketch:()=>sendPic(thumb({w:K.w,h:K.h,s:kept()},1600),$('fT').value.trim()||'sketch'),delsketch:()=>delSketch(),
   delpic:id=>{mark();const n=S.notes.find(x=>x.id===V.id);n.photos=n.photos.filter(x=>x!==id);save();close();draw();toast('Photo removed',true)},
   pin:()=>{const n=S.notes.find(x=>x.id===V.id);if(!full(n))return toast('Type something first.');n.pin=!n.pin;undoState=null;save();draw();toast(n.pin?'Pinned to the top of the home screen':'Unpinned')},
   delnote:()=>{mark();S.notes=S.notes.filter(n=>n.id!==V.id);save();go({view:'home'});toast('Note deleted',true)},
@@ -531,7 +545,7 @@ const A={
   del:id=>{close();remove(id)},
   nodate:()=>{$('fD').value='';$('fH').value='';$('fD').oninput()},
   cleardone:()=>{mark();const l=L(V.id);l.items=l.items.filter(i=>!i.done);save();draw();toast('Done items cleared',true)},
-  send:()=>send(L(V.id)),
+  send:()=>send(L(V.id)),bulk:()=>bulkSheet(L(V.id)),
   day:id=>{V.day=id;draw()},
   prev:()=>month(-1),next:()=>month(1),
   newon:()=>{if(!S.lists.length)return toast('Add a list first.');itemSheet({id:uid(),t:'',done:false,head:'',date:V.day,time:''},S.lists.find(l=>/appoint/i.test(l.name))||S.lists[0],true)},
@@ -546,6 +560,29 @@ $('main').addEventListener('submit',e=>{e.preventDefault();const f=e.target,inp=
   mark();const w=parseWhen(t),i={id:uid(),t,done:false,head:f.dataset.head,date:'',time:'',...w};
   L(V.id).items.push(i);if(!i.date)count(L(V.id),t,i.head,1);save();draw();const n=$(inp.id);if(n){n.focus({preventScroll:true});n.scrollIntoView({block:'nearest'})}
   if(w)toast('On the calendar: '+when(i),true)});
+
+/* paste a whole list: one item per line; "Meijer:" on its own line switches to that store */
+function readLines(l,text,h){
+  const plain=x=>x.toLowerCase().replace(/[^a-z0-9]/g,''),out=[];let heads=[...l.heads];
+  for(const raw of text.split(/\r?\n/)){
+    const t=raw.replace(/^\s*(?:[-–•*·○◦▪☐✓]|\[[ x]?\]|\d{1,2}[.)])\s+/i,'').trim();if(!plain(t))continue;
+    const m=t.match(/^(.+?)\s*:$/);
+    if(m){const k=heads.find(x=>plain(x.name)===plain(m[1]));
+      if(k){h=k.id;continue}if(plain(m[1])===plain(l.name))continue;
+      if(isShop(l)){const n={id:uid(),name:m[1],places:[]};heads.push(n);h=n.id;continue}}
+    out.push({id:uid(),t,done:false,head:h,date:'',time:'',...parseWhen(t)})}
+  return {items:out,heads:heads.filter(x=>l.heads.includes(x)||out.some(i=>i.head===x.id))}}
+function bulkSheet(l,text='',h=V.only||(isShop(l)&&l.heads[0]?.id)||''){
+  $('dlg').style.setProperty('--c',l.color);
+  sheet(`<h2>Add a whole list</h2><label>Paste or type it here<textarea id="fB" style="min-height:34dvh" placeholder="Milk&#10;Bread&#10;Paper towels">${esc(text)}</textarea></label><p style="font-size:.86rem;color:var(--soft)">Each line becomes one item.</p>
+  ${isShop(l)&&l.heads.length?`<label>Store<select id="fG">${l.heads.map(x=>`<option value="${esc(x.id)}" ${x.id===h?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
+  <div class="acts"><button class="btn go">Add items</button><button type="button" class="btn" data-a="close">Cancel</button></div>`,()=>{
+    const d=readLines(l,$('fB').value,$('fG')?.value||'');if(!d.items.length){$('fB').focus();return false}
+    mark();l.heads=d.heads;l.items.push(...d.items);d.items.forEach(i=>{if(!i.date)count(l,i.t,i.head,1)});save();draw();
+    toast('Added '+d.items.length+(d.items.length===1?' item':' items'),true)});
+  if(!text)$('fB').focus()}
+$('main').addEventListener('paste',e=>{const f=e.target.closest?.('form.add'),t=e.clipboardData?.getData('text/plain')||'';
+  if(!f||t.split(/\r?\n/).filter(x=>x.trim()).length<2)return;e.preventDefault();bulkSheet(L(V.id),t,f.dataset.head)});
 
 /* swipe left to delete */
 let sw=null;
